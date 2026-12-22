@@ -1,3 +1,10 @@
+# [9.2.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.1.0...v9.2.0) (2026-12-22)
+
+
+### Features
+
+* df-ps-react guides for implementing widgets and pages ([0c190ce](https://github.com/alevnyacow/domain-first-project-structure/commit/0c190ce72412061a16596f28f74dd070fe2bbe89))
+
 # [9.1.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.0.0...v9.1.0) (2026-12-22)
 
 
