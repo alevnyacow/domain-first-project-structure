@@ -4,6 +4,7 @@ export default defineConfig({
   source: {
     entry: {
       index: './src/index.ts',
+      refactor: './src/refactor.ts',
       lint: './src/lint.ts',
       integration: './src/integration.ts',
       init: './src/init.ts',

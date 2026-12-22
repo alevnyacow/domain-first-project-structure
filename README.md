@@ -19,6 +19,7 @@ Domain First Project Structure removes that choice: **the cleanest path is also 
 npm i -D @domain-first/project-structure
 npx df-init
 npx df-scaffold
+npx df-refactor   # wire, move, rename and delete existing modules, backend and frontend
 ```
 
 ## API
@@ -29,11 +30,12 @@ The full technical specification lives in [API.md](./API.md).
 
 ### Non-interactive mode for agents
 
-`df-scaffold`, `df-react`, `df-svelte` and `df-integration` accept JSON requests. Humans can keep using the interactive menus. Agents can discover schemas and project IDs first:
+`df-scaffold`, `df-refactor`, `df-react`, `df-svelte` and `df-integration` accept JSON requests. Humans can keep using the interactive menus. Agents can discover schemas and project IDs first:
 
 ```bash
 npx df-scaffold --describe
 npx df-scaffold --request '{"operation":"query","context":"sales","name":"orders","implementation":{"type":"prisma","save":false},"dependencies":{"PrismaOrdersQuery":["shared-kernel:PrismaInfrastructureService"]}}'
+npx df-refactor --request '{"operation":"move","context":"sales","module":"query:orders","name":"customer-orders"}'
 npx df-react --request '{"operation":"widget","name":"admin/orders","widgetType":"separated"}'
 npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 ```
@@ -195,7 +197,7 @@ export const wirePlaceOrderUseCase = wireClass(PlaceOrderUseCase, [
 ]);
 ```
 
-Only the dependencies that respect the layers are offered: a use case can't take another use case, the domain can't take the application. To add a dependency later, choose **Wire dependency** in the context menu. Menus with more than ten choices, such as the module list, take a search: type part of a name to filter.
+Only the dependencies that respect the layers are offered: a use case can't take another use case, the domain can't take the application. To add a dependency later, run `npx df-refactor`, pick the context and choose **Wire dependency**. Menus with more than ten choices, such as the module list, take a search: type part of a name to filter.
 
 ### How to add an implementation
 
@@ -203,11 +205,11 @@ Choose **Infrastructure → New Implementation** to give an existing repository,
 
 ### How to move or rename a module
 
-Choose **Move or rename** in the context menu: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. Its files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
+Run `npx df-refactor`, pick the context and choose **Move or rename**: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. Its files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
 
 ### How to delete a module
 
-Choose **Delete** in the context menu and pick the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
+Run `npx df-refactor`, pick the context, choose **Delete** and pick the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
 
 ### How to add errors
 
@@ -225,7 +227,7 @@ Keep each context's domain and application models local. For another context's d
 
 Port adapter menus contain saved port types and both manual-entry actions, plus **System: cross-context (calls handlers in another bounded context)** when another bounded context exists. There are no automatic `api`, `mock` or `in-memory` port choices. Saved primary and test port types remain separate; adding another adapter shows both lists. Choices from repositories, commands and queries are not added to port menus.
 
-With `wire`, **Dependencies for CrossContext…** and **Wire dependency** offer queries, commands and use cases from every neighboring context, labelled with their context, such as `InvoiceQuery (billing)`. The CLI injects each handler into the adapter and imports its factory in wiring. Names include the context to avoid collisions: `BillingInvoiceQuery`, `wireBillingInvoiceQuery`.
+With `wire`, **Dependencies for CrossContext…** and `df-refactor`'s **Wire dependency** offer queries, commands and use cases from every neighboring context, labelled with their context, such as `InvoiceQuery (billing)`. The CLI injects each handler into the adapter and imports its factory in wiring. Names include the context to avoid collisions: `BillingInvoiceQuery`, `wireBillingInvoiceQuery`.
 
 Define the capability's methods in your port and implement them in the adapter: map your input, call the injected handler, and map its result and errors to your own models. Keep a separate `mock` or `stub` test adapter so tests do not run the neighboring context. Without `wire`, inject the handlers through the constructor and compose them in wiring yourself.
 
@@ -272,7 +274,7 @@ admin/panel/users  →  pages/admin/panel/admin-panel-users-page.tsx  (AdminPane
 
 With Next.js, a new page also gets its App Router route, `app/admin/panel/users/page.tsx`, which renders `AdminPanelUsersPage`. An existing route is never overwritten.
 
-**Move or rename page** and **Move or rename widget** move the files and update every import in the project. **Delete page** and **Delete widget** remove them once nothing imports them, a Next.js page's own route included if you say so. UI-kit components and shared hooks can be moved, renamed and deleted the same way. With Next.js, moving a page also offers to move its route, `app/admin/users/` → `app/backoffice/users/`, since its URL changes with it.
+To move, rename or delete them, run `npx df-refactor` and choose **React**. **Move or rename page** and **Move or rename widget** move the files and update every import in the project. **Delete page** and **Delete widget** remove them once nothing imports them, a Next.js page's own route included if you say so. UI-kit components and shared hooks can be moved, renamed and deleted the same way. With Next.js, moving a page also offers to move its route, `app/admin/users/` → `app/backoffice/users/`, since its URL changes with it.
 
 ### How to scaffold Svelte modules
 
@@ -282,7 +284,7 @@ With `frontend.svelte` configured (Svelte or SvelteKit), run `npx df-svelte`: th
 admin/panel/users  →  pages/admin/panel/admin-panel-users-page.svelte  (AdminPanelUsersPage)
 ```
 
-With SvelteKit, a new page also gets its route, `src/routes/admin/panel/users/+page.svelte`, which renders `AdminPanelUsersPage`. Moving and deleting work as in `df-react`, and a SvelteKit page's route folder can follow the page.
+With SvelteKit, a new page also gets its route, `src/routes/admin/panel/users/+page.svelte`, which renders `AdminPanelUsersPage`. Moving and deleting go through `npx df-refactor` → **Svelte**, as for React, and a SvelteKit page's route folder can follow the page.
 
 ### How to add tooling
 

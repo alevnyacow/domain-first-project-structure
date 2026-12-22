@@ -1,6 +1,6 @@
 ---
 name: df-ps-scaffold
-description: Generate Domain-First components with the `df-scaffold` CLI (@domain-first/project-structure) — bounded contexts, aggregates, repositories, errors, services, use cases, commands, queries, ports and handlers-rest endpoints. Use when the project has domain-first.project-structure.config.json and the user asks to add or create any of these. Holds the mandatory rules (work plan approval, new files and new dependencies only via the CLIs) and the JSON CLI workflow that the other df-ps skills, df-ps-react included, rely on.
+description: Generate Domain-First components with the `df-scaffold` CLI (@domain-first/project-structure) — bounded contexts, aggregates, repositories, errors, services, use cases, commands, queries, ports and handlers-rest endpoints — and change existing ones with `df-refactor` (wire a dependency, move, rename, delete). Use when the project has domain-first.project-structure.config.json and the user asks to add or create any of these. Holds the mandatory rules (work plan approval, new files and new dependencies only via the CLIs) and the JSON CLI workflow that the other df-ps skills, df-ps-react included, rely on.
 ---
 
 # Scaffold components with df-scaffold
@@ -48,11 +48,11 @@ Anything else (helpers, types, constants, mappers, wiring, barrels): put it in a
 
 If the CLI cannot run, report the failure and give the user the prepared JSON command to run themselves. Never hand-write its output. Missing generated files are only recreated by re-running the generator, as an approved overwrite.
 
-Moving, renaming and deleting a module go through the CLI too, never by hand, and need an approved plan: `references/units/move-or-rename.md`, `references/units/delete.md`; pages and widgets: `df-ps-react` / `df-ps-svelte`.
+Moving, renaming and deleting a module go through `df-refactor`, never by hand, and need an approved plan: `references/units/move-or-rename.md`, `references/units/delete.md`; pages and widgets: `df-ps-react` / `df-ps-svelte`.
 
-### 3. New dependencies only through df-scaffold
+### 3. New dependencies only through df-scaffold and df-refactor
 
-With `@domain-first/wire`, every new dependency of a wired class (a constructor parameter plus its wire) is added by `df-scaffold`: the generator's `Dependencies:` step for a new module, `Wire dependency` for an existing one, and the `Handler:` pick for an endpoint (its generator is added automatically). Don't add constructor parameters or wire entries by hand, and don't reorder or remove the ones `df-scaffold` added. The one exception: an approved plan removes a dependency (from the wire and the constructor together), e.g. before deleting the module it points to.
+With `@domain-first/wire`, every new dependency of a wired class (a constructor parameter plus its wire) is added by the CLI: the `df-scaffold` generator's `Dependencies:` step for a new module, `df-refactor`'s `Wire dependency` for an existing one, and the `Handler:` pick for an endpoint (its generator is added automatically). Don't add constructor parameters or wire entries by hand, and don't reorder or remove the ones the CLI added. The one exception: an approved plan removes a dependency (from the wire and the constructor together), e.g. before deleting the module it points to.
 
 - List each module's dependencies in its plan row's Details (`deps: OrderRepository`); for an existing module, add a `wire dependency` row.
 - A dependency the CLI doesn't offer is forbidden by the project's dependency rules (the defaults, changed by `backend.rules.dependencies` in the config) or by context isolation: change the design (a port, a query or command, an infrastructure service) instead of adding it by hand.
@@ -79,9 +79,9 @@ One file per unit in `references/units/`: when to choose it, how to generate it 
 | Port + adapters | `port.md` | Application → New Port |
 | One more implementation of a repository, command, query or port | `implementation.md` | Infrastructure → New Implementation |
 | REST endpoint | `endpoint.md` | Presentation → New Handlers-REST Endpoint |
-| Dependency of an existing module | `wire-dependency.md` | Wire dependency |
-| Moving or renaming a module | `move-or-rename.md` | Move or rename |
-| Deleting a module | `delete.md` | Delete |
+| Dependency of an existing module | `wire-dependency.md` | `df-refactor` → Wire dependency |
+| Moving or renaming a module | `move-or-rename.md` | `df-refactor` → Move or rename |
+| Deleting a module | `delete.md` | `df-refactor` → Delete |
 | React modules | `df-ps-react` skill | `df-react` |
 | Svelte modules | `df-ps-svelte` skill | `df-svelte` |
 
@@ -97,6 +97,6 @@ One file per unit in `references/units/`: when to choose it, how to generate it 
 
 ## Running non-interactively
 
-Use `npx df-scaffold --describe` and execute approved operations with `--request` JSON. React uses `df-react`, Svelte `df-svelte`; integrations use `df-integration`. Protocol, discovery IDs, previews and error handling: [references/agent-mode.md](references/agent-mode.md). Complete backend/React operation map, dependency recipes and conditional integration options: [references/agent-operations.md](references/agent-operations.md).
+Use `npx df-scaffold --describe` and execute approved operations with `--request` JSON. Changes to existing backend modules (`wire-dependency`, `move`, `delete`) use `df-refactor` the same way. React uses `df-react`, Svelte `df-svelte`; integrations use `df-integration`. Protocol, discovery IDs, previews and error handling: [references/agent-mode.md](references/agent-mode.md). Complete backend/React operation map, dependency recipes and conditional integration options: [references/agent-operations.md](references/agent-operations.md).
 
 Initialization remains a human task. No JSON initialization workflow is provided.

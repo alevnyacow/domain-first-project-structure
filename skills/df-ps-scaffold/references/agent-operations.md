@@ -27,11 +27,19 @@ All operations support `dryRun` and `overwrite`. Except `bounded-context`, they 
 | `port` | `name`, `implementation` | `testImplementation`, `dependencies`. `cross-context` is available only with a neighboring context, never in Shared Kernel. |
 | `implementation` | `contract`, `implementation` | For a usable branched wire, `environments` is required and nonempty; otherwise omit it. `dependencies` is available for the newly added implementation when wiring applies. |
 | `endpoint` | `method`, `path`, optional `controller` (omit for the context-root controller `(root)`) | REST package and generator must exist. With wiring and selectable handlers, provide `handler`. Without selectable handlers, omit it; the generated handler remains `never` and needs a later approved generator rerun. `UPGRADE_REQUIRED`: the context has context-root endpoints of 8.5; ask the project owner to run df-upgrade. |
+
+`implementation` and `testImplementation` contain `type` and optional `save` (default false). With the Testcontainers integration and wire, a newly entered primary `implementation` also takes `integrationTests` (default true): whether implementations of the type get integration specs; it is refused on test implementations, listed types and without the integration. `infrastructure-service` takes `integrationSpec` (default false) under the same conditions. Explicit types can be new ordinary names; they need not already be saved. Saving is independent for primary and test roles. The test type must differ from the primary type. Adding a new implementation remembers a saved type according to the selected environments: `test` or primary for other environments. Branches are `backend.envBranches.names` from the config (`test`, `development`, `production` when absent), with `backend.envBranches.test` as the test one; additional names must be offered by the existing branched wire. Custom branches without `test` take no test implementations: omit `testImplementation`. Without usable branching, omit `environments` and follow the returned wiring note.
+
+
+## Backend changes: df-refactor
+
+`npx df-refactor --describe` / `--request` change existing modules. The inventory and IDs are the same as for `df-scaffold`; `context` is required, and `dryRun` and `overwrite` are supported.
+
+| Operation | Required fields beyond operation/context | Optional fields and conditions |
+| --- | --- | --- |
 | `wire-dependency` | `module`, `dependencies` | `module` is a wiring target ID, not a contract/unit ID. Adds only eligible dependencies not already wired to that implementation. |
 | `move` | `module` | `module` is a unit ID. Optional `name`, `targetContext`, `aggregate`; omitted name/context keep the existing ones. A same-owner entity/value-object keeps its aggregate by default. The target aggregate must exist; the target context must be a discovered, allowed destination for that unit kind. Illegal cross-context imports reject the move. |
 | `delete` | `module` | `module` is a unit ID. Deletes every file of the unit and its generated references (aggregate barrel re-export, in-memory DB section). Refused with `DELETE_NOT_ALLOWED` and `details.usedBy` while other files import it; nothing changes. |
-
-`implementation` and `testImplementation` contain `type` and optional `save` (default false). With the Testcontainers integration and wire, a newly entered primary `implementation` also takes `integrationTests` (default true): whether implementations of the type get integration specs; it is refused on test implementations, listed types and without the integration. `infrastructure-service` takes `integrationSpec` (default false) under the same conditions. Explicit types can be new ordinary names; they need not already be saved. Saving is independent for primary and test roles. The test type must differ from the primary type. Adding a new implementation remembers a saved type according to the selected environments: `test` or primary for other environments. Branches are `backend.envBranches.names` from the config (`test`, `development`, `production` when absent), with `backend.envBranches.test` as the test one; additional names must be offered by the existing branched wire. Custom branches without `test` take no test implementations: omit `testImplementation`. Without usable branching, omit `environments` and follow the returned wiring note.
 
 ## Dependency keys and system implementations
 
@@ -95,6 +103,8 @@ Adding a test implementation to an existing contract, then adding a dependency t
 }
 ```
 
+Wiring a dependency into an existing module goes to `df-refactor`:
+
 ```json
 {
   "operation": "wire-dependency",
@@ -118,6 +128,19 @@ The owner configures frontend first. React and Next.js use the same operations. 
 | `widget` | `name` | Nested names allowed. `widgetType`: `separated` (default), `headless`, `monolithic`; use the JSON value `separated`, not the menu label `with separated ui`. |
 | `ui-kit-component` | `name` | Single kebab-case name; stories follow config. |
 | `shared-hook` | `name` | Single kebab-case name, preferably without `use-`; a leading `use-` is stripped. |
+
+All support `dryRun` and `overwrite`. Use CLI moves even for a rename or folder regrouping; an existing target or a move into itself is rejected.
+
+## Svelte operations: df-svelte
+
+With `frontend.svelte` configured, `df-svelte` takes the same operations and fields as `df-react` for `<rootFolder>/presentation/svelte/`, except that Svelte has shared models, not hooks: `shared-model` (`shared/model/create-<name>.svelte.ts`, `create<Name>`; a leading `create-` is dropped) replaces `shared-hook`, which `df-svelte` rejects with `INVALID_REQUEST`; in `df-refactor`, `move-shared-model` and `delete-shared-model` replace the `shared-hook` ones. `--describe` lists modules as `svelteModules`, shared models with kind `model`. Svelte and SvelteKit use the same operations. With SvelteKit, `page` also creates `src/routes/<name>/+page.svelte`, and `moveRoute` / `deleteRoute` apply to that route folder. Stories follow `frontend.svelte.storybookFramework`. Generated files: `df-ps-svelte/references/generators.md`.
+
+## Frontend changes: df-refactor
+
+Moving, renaming and deleting pages, widgets, UI-kit components and shared hooks (Svelte: shared models) are `df-refactor` operations; `df-react` and `df-svelte` reject them with `INVALID_REQUEST`. They take no `context` and need the frontend section; the schema offers those of the configured frontend (Svelte: `move-shared-model`, `delete-shared-model`). Module names come from `reactModules` / `svelteModules` of `--describe`.
+
+| Operation | Required fields | Optional fields and conditions |
+| --- | --- | --- |
 | `move-page` | `module`, `name` | `module` is the existing nested page name from discovery; `name` is the target nested name. With Next.js and a route at the page path that renders the page, `moveRoute` (default true) moves that route folder's own files to the new path, changing the URL; `false` keeps the route with its import updated. Omit `moveRoute` when there is no such route. |
 | `move-widget` | `module`, `name` | Same for widgets. Files, imports, code names and generated story titles follow the move. |
 | `delete-page` | `module` | Deletes the page and its `<name>-page.*` files. With Next.js and the page's own route, `deleteRoute` (default true) deletes that route folder's own files too; `false` keeps the route, which still imports the page, so the delete is refused. Omit `deleteRoute` without such a route. |
@@ -126,12 +149,6 @@ The owner configures frontend first. React and Next.js use the same operations. 
 | `move-shared-hook` | `module`, `name` | Kebab-case names without folders; a leading `use-` is dropped. `use-<name>.*`, `use<Name>` and imports follow. |
 | `delete-ui-kit-component` | `module` | Deletes the component folder. Refused with `DELETE_NOT_ALLOWED` while other files import it. |
 | `delete-shared-hook` | `module` | Deletes `use-<name>.*`. Refused with `DELETE_NOT_ALLOWED` while other files import it. |
-
-All support `dryRun` and `overwrite`. Use CLI moves even for a rename or folder regrouping; an existing target or a move into itself is rejected.
-
-## Svelte operations: df-svelte
-
-With `frontend.svelte` configured, `df-svelte` takes the same operations and fields as `df-react` for `<rootFolder>/presentation/svelte/`, except that Svelte has shared models, not hooks: `shared-model`, `move-shared-model` and `delete-shared-model` (`shared/model/create-<name>.svelte.ts`, `create<Name>`; a leading `create-` is dropped) replace the `shared-hook` operations, which `df-svelte` rejects with `INVALID_REQUEST`. `--describe` lists modules as `svelteModules`, shared models with kind `model`. Svelte and SvelteKit use the same operations. With SvelteKit, `page` also creates `src/routes/<name>/+page.svelte`, and `moveRoute` / `deleteRoute` apply to that route folder. Stories follow `frontend.svelte.storybookFramework`. Generated files: `df-ps-svelte/references/generators.md`.
 
 ## Integrations: df-integration
 

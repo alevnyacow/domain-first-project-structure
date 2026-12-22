@@ -1,6 +1,6 @@
 # Non-interactive operations for agents
 
-Prefer the JSON interface for `df-scaffold`, `df-react`, `df-svelte` and `df-integration`. Initialization (`df-init`) remains a human task. The same plan, file creation and dependency rules apply to both interfaces.
+Prefer the JSON interface for `df-scaffold`, `df-refactor`, `df-react`, `df-svelte` and `df-integration`. Initialization (`df-init`) remains a human task. The same plan, file creation and dependency rules apply to both interfaces.
 
 For the complete operation map, conditional integration fields and recipes, read [agent-operations.md](agent-operations.md) for the work at hand.
 
@@ -8,6 +8,7 @@ For the complete operation map, conditional integration fields and recipes, read
 
 ```bash
 npx df-scaffold --describe
+npx df-refactor --describe
 npx df-react --describe
 npx df-integration --describe
 ```
@@ -28,6 +29,7 @@ Refresh discovery after operations that change selectable modules or dependencie
 
 ```bash
 npx df-scaffold --request '{"operation":"query","context":"sales","name":"orders","implementation":{"type":"prisma","save":false},"dependencies":{"PrismaOrdersQuery":["shared-kernel:PrismaInfrastructureService"]}}'
+npx df-refactor --request '{"operation":"move","context":"sales","module":"query:orders","name":"customer-orders"}'
 npx df-react --request '{"operation":"widget","name":"admin/orders","widgetType":"separated"}'
 npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 ```
@@ -39,7 +41,7 @@ npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 - `implementation` / `testImplementation`: `{ "type": "prisma", "save": false }`. `save` defaults to false; true remembers an ordinary type in the appropriate backend implementation choices. A newly entered primary type takes `integrationTests` with the Testcontainers integration (default true; see agent-operations.md). A missing `testImplementation` means no separate test implementation.
 - `dependencies`: implementation/class name → array of qualified module IDs. Omitted entries keep the generator's checked suggestions; `[]` explicitly selects none when that selection applies. When wiring is off or no candidates exist, omit the group; see the [dependency conditions](agent-operations.md#dependency-keys-and-system-implementations). Every supplied dependency group must apply to the operation. Different primary/test implementations have independent lists.
 - Aggregate repositories require `withRepository: true` and an `implementation`. Without it, aggregate creation makes no repository.
-- New implementations use a `contract` ID and, with a branched wire, an explicit `environments` array. Moves use a `module` unit ID and optional `targetContext`, `aggregate` and `name`. `wire-dependency` uses a wiring target ID in `module` plus its `dependencies` entry.
+- New implementations use a `contract` ID and, with a branched wire, an explicit `environments` array. `df-refactor` requests: moves use a `module` unit ID and optional `targetContext`, `aggregate` and `name`; `delete` a `module` unit ID; `wire-dependency` a wiring target ID in `module` plus its `dependencies` entry.
 - Endpoints use `controller`, lowercase `method`, relative `path` and a qualified `handler` ID when a wired handler is available. A new controller is created when its name does not exist; omit `controller` for the context-root controller `(root)` (`/<context>`, `/<context>/:id`, `/<context>/from-scratch`).
 - Integration-specific fields and script conflict decisions are in the integration request schema. Conflicts require explicit decisions, e.g. `"scriptConflicts": { "storybook": "keep" }`. Configuration changes that require confirmation interactively also require their explicit request field.
 

@@ -60,6 +60,8 @@ const withIntegration = () =>
 
 const scaffold = (request: Record<string, unknown>) =>
     executeAgentRequest('df-scaffold', { context: 'sales', ...request });
+const refactor = (request: Record<string, unknown>) =>
+    executeAgentRequest('df-refactor', { context: 'sales', ...request });
 
 const querySpec =
     'specs/integration/sales/queries/prisma/prisma-orders-query.spec.ts';
@@ -320,7 +322,7 @@ test('integration specs move, rename and are deleted with their module', async (
         implementation: { type: 'prisma' }
     });
 
-    await scaffold({
+    await refactor({
         operation: 'move',
         module: 'query:orders',
         name: 'customer-orders'
@@ -336,7 +338,7 @@ test('integration specs move, rename and are deleted with their module', async (
     );
     importsResolve(renamed);
 
-    await scaffold({
+    await refactor({
         operation: 'move',
         module: 'query:customer-orders',
         targetContext: 'billing'
@@ -347,7 +349,7 @@ test('integration specs move, rename and are deleted with their module', async (
     expect(exists('specs/integration/sales')).toBe(false);
     importsResolve(moved);
 
-    const deleted = await executeAgentRequest('df-scaffold', {
+    const deleted = await executeAgentRequest('df-refactor', {
         operation: 'delete',
         context: 'billing',
         module: 'query:customer-orders'
@@ -494,7 +496,7 @@ test('an infrastructure service gets an integration spec only when asked', async
     );
     importsResolve(spec);
 
-    await scaffold({
+    await refactor({
         operation: 'move',
         module: 'infrastructure-service:cache',
         name: 'store'
@@ -507,7 +509,7 @@ test('an infrastructure service gets an integration spec only when asked', async
     );
     importsResolve(renamed);
 
-    const deleted = await scaffold({
+    const deleted = await refactor({
         operation: 'delete',
         module: 'infrastructure-service:store'
     });

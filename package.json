@@ -18,6 +18,7 @@
     "bin": {
         "df-init": "./dist/init.js",
         "df-scaffold": "./dist/index.js",
+        "df-refactor": "./dist/refactor.js",
         "df-react": "./dist/react.js",
         "df-svelte": "./dist/svelte.js",
         "df-integration": "./dist/integration.js",

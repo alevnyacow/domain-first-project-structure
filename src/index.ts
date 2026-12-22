@@ -9,8 +9,6 @@ import { Folder } from './file-system';
 import { ProjectRoot } from './project-root';
 import { savePendingChanges } from './save-pending-changes';
 import {
-    deleteBackendUnitUseCase,
-    moveBackendUnitUseCase,
     scaffoldNewAggregateUseCase,
     scaffoldNewApplicationPort,
     scaffoldNewApplicationService,
@@ -25,8 +23,7 @@ import {
     scaffoldNewInfrastructureService,
     scaffoldNewPresentationService,
     scaffoldNewQuery,
-    scaffoldNewUseCase,
-    wireDependency
+    scaffoldNewUseCase
 } from './use-cases';
 
 const main = async () => {
@@ -110,31 +107,9 @@ const main = async () => {
                     'Domain',
                     'Application',
                     'Infrastructure',
-                    'Presentation',
-                    ConfigFile.backend.domainFirstPackages.includes(
-                        '@domain-first/wire'
-                    )
-                        ? 'Wire dependency'
-                        : undefined,
-                    'Move or rename',
-                    'Delete'
-                ].filter((x) => !!x)
+                    'Presentation'
+                ]
             });
-
-            if (layer === 'Wire dependency') {
-                await wireDependency(boundedContextFolder);
-                return;
-            }
-
-            if (layer === 'Move or rename') {
-                await moveBackendUnitUseCase(boundedContextFolder);
-                return;
-            }
-
-            if (layer === 'Delete') {
-                await deleteBackendUnitUseCase(boundedContextFolder);
-                return;
-            }
 
             if (layer === 'Domain') {
                 const operation = await select({
@@ -289,7 +264,7 @@ const main = async () => {
 const run = async () => {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
         console.log(
-            'Usage: df-scaffold [--describe | --request <json|->]\nWithout arguments, opens the interactive menu.'
+            'Usage: df-scaffold [--describe | --request <json|->]\nWithout arguments, opens the interactive menu.\nTo wire dependencies into, move, rename or delete existing modules, use df-refactor.'
         );
         return;
     }

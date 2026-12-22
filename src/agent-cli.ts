@@ -3,7 +3,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import z from 'zod';
 import { moduleId, unitId } from './agent-identifiers';
-import { type AgentCommand, requestSchemaFor } from './agent-requests';
+import {
+    type AgentCommand,
+    backendRefactorOperationNames,
+    requestSchemaFor
+} from './agent-requests';
 import { findBackendUnits, integrationSpecFile } from './backend-module-move';
 import { boundedContextNames } from './bounded-contexts';
 import { ConfigFile } from './config-file';
@@ -142,7 +146,36 @@ const frontendModules = (
             file: path.relative(root, module.path).split(path.sep).join('/')
         }))
     );
-const precondition = (command: AgentCommand) => {
+/** The frontend of a usable config: a project has one at most. */
+const configuredFrontend = (): FrontendFramework | undefined => {
+    try {
+        if (!ConfigFile.exists || ConfigFile.outdated) return undefined;
+        const frontend = ConfigFile.Instance.data.frontend;
+        return frontend?.svelte
+            ? 'svelte'
+            : frontend?.react
+              ? 'react'
+              : undefined;
+    } catch {
+        return undefined;
+    }
+};
+/** df-refactor operations on backend modules; the rest are frontend ones. */
+const isBackendRequest = (command: AgentCommand, request: AgentRequest) =>
+    command === 'df-scaffold' ||
+    (command === 'df-refactor' &&
+        backendRefactorOperationNames.includes(request.operation));
+/** The frontend framework a request works on, if it is a frontend one. */
+const frontendOf = (
+    command: AgentCommand,
+    request: AgentRequest
+): FrontendFramework | undefined =>
+    command === 'df-refactor'
+        ? isBackendRequest(command, request)
+            ? undefined
+            : (configuredFrontend() ?? 'react')
+        : frontendFrameworkOf(command);
+const precondition = (command: AgentCommand, request: AgentRequest) => {
     requireProject();
     if (!ConfigFile.exists)
         throw new RequestError(
@@ -154,12 +187,12 @@ const precondition = (command: AgentCommand) => {
             'CONFIG_OUTDATED',
             'The config has the format of an earlier major version: ask the project owner to run df-upgrade.'
         );
-    if (command === 'df-scaffold' && !ConfigFile.Instance.data.backend)
+    if (isBackendRequest(command, request) && !ConfigFile.Instance.data.backend)
         throw new RequestError(
             'BACKEND_NOT_CONFIGURED',
             'Ask the project owner to run df-init --section backend.'
         );
-    const framework = frontendFrameworkOf(command);
+    const framework = frontendOf(command, request);
     if (framework && !ConfigFile.Instance.data.frontend?.[framework])
         throw new RequestError(
             'FRONTEND_NOT_CONFIGURED',
@@ -194,7 +227,9 @@ export const describeAgentCommand = (command: AgentCommand) => {
     return {
         schemaVersion: 1,
         command,
-        requestSchema: z.toJSONSchema(requestSchemaFor(command)),
+        requestSchema: z.toJSONSchema(
+            requestSchemaFor(command, configuredFrontend())
+        ),
         project: root
             ? {
                   root,
@@ -384,9 +419,9 @@ const answersFor = (
                 if (!existing) answers.controllerName = request.controller;
             }
         }
-        if (request.operation === 'move')
-            defaults.targetContext = request.context;
     }
+    if (command === 'df-refactor' && request.operation === 'move')
+        defaults.targetContext = request.context;
     return { answers, defaults };
 };
 
@@ -431,29 +466,10 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
             'TARGET_NOT_FOUND',
             'No contracts in this context.'
         );
-    if (
-        (request.operation === 'move' || request.operation === 'delete') &&
-        !findBackendUnits(owner.path).length
-    )
-        throw new RequestError(
-            'TARGET_NOT_FOUND',
-            'No modules in this context.'
-        );
     if (request.operation === 'helper' && !helperImplementationTypes().length)
         throw new RequestError(
             'TARGET_NOT_FOUND',
             'No implementation types yet: add an implementation first.'
-        );
-    if (
-        request.operation === 'wire-dependency' &&
-        (!ConfigFile.backend.domainFirstPackages.includes(
-            '@domain-first/wire'
-        ) ||
-            !findWiredModules(owner.path).length)
-    )
-        throw new RequestError(
-            'TARGET_NOT_FOUND',
-            'No wired modules in this context.'
         );
     if (request.operation === 'endpoint') {
         if (
@@ -500,7 +516,31 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
         query: () => scaffoldNewQuery(owner),
         port: () => scaffoldNewApplicationPort(owner),
         implementation: () => scaffoldNewImplementation(owner),
-        endpoint: () => scaffoldNewHandlersRestEndpoint(owner),
+        endpoint: () => scaffoldNewHandlersRestEndpoint(owner)
+    };
+    return actions[request.operation]();
+};
+const executeRefactor = async (request: AgentRequest, owner: Folder) => {
+    if (
+        (request.operation === 'move' || request.operation === 'delete') &&
+        !findBackendUnits(owner.path).length
+    )
+        throw new RequestError(
+            'TARGET_NOT_FOUND',
+            'No modules in this context.'
+        );
+    if (
+        request.operation === 'wire-dependency' &&
+        (!ConfigFile.backend.domainFirstPackages.includes(
+            '@domain-first/wire'
+        ) ||
+            !findWiredModules(owner.path).length)
+    )
+        throw new RequestError(
+            'TARGET_NOT_FOUND',
+            'No wired modules in this context.'
+        );
+    const actions: Record<string, () => Promise<unknown>> = {
         'wire-dependency': () => wireDependency(owner),
         move: () => moveBackendUnitUseCase(owner),
         delete: () => deleteBackendUnitUseCase(owner)
@@ -543,7 +583,10 @@ export const executeAgentRequest = async (
 ) => {
     discardPendingChanges();
     try {
-        const parsed = requestSchemaFor(command).safeParse(value);
+        const parsed = requestSchemaFor(
+            command,
+            configuredFrontend()
+        ).safeParse(value);
         if (!parsed.success)
             throw new RequestError(
                 'INVALID_REQUEST',
@@ -556,10 +599,11 @@ export const executeAgentRequest = async (
                 }
             );
         const request = parsed.data as AgentRequest;
-        precondition(command);
+        precondition(command, request);
         const root = requireProject();
         const owner =
-            command === 'df-scaffold' && request.operation !== 'bounded-context'
+            isBackendRequest(command, request) &&
+            request.operation !== 'bounded-context'
                 ? ownerFor(request.context!)
                 : undefined;
         const { answers, defaults } = answersFor(command, request, owner);
@@ -569,10 +613,11 @@ export const executeAgentRequest = async (
                 if (request.operation === 'bounded-context')
                     await scaffoldNewBoundedContextUseCase();
                 else await executeScaffold(request, owner!);
-            } else if (frontendFrameworkOf(command))
+            } else if (owner) await executeRefactor(request, owner);
+            else if (frontendOf(command, request))
                 await executeFrontend(
                     request,
-                    frontendFrameworkOf(command) as FrontendFramework
+                    frontendOf(command, request) as FrontendFramework
                 );
             else nextSteps = await addIntegration({ save: false });
             assertAnswersConsumed();
@@ -639,7 +684,7 @@ export const runCLI = async (
     );
     if (!machine) {
         if (
-            command === 'df-scaffold' &&
+            (command === 'df-scaffold' || command === 'df-refactor') &&
             args.some((arg) => arg !== '--help' && arg !== '-h')
         )
             throw new RequestError(

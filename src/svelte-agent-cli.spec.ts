@@ -91,7 +91,7 @@ test('moving a SvelteKit page moves its route files and renames the component', 
     });
     write('src/routes/admin/users/+page.ts', 'export const load = () => ({})');
     write('src/routes/admin/users/[id]/+page.svelte', '<p>user</p>');
-    await executeAgentRequest('df-svelte', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'admin/users',
         name: 'backoffice/users'
@@ -121,7 +121,7 @@ test('a page used by its route is deleted together with the route', async () => 
         operation: 'page',
         name: 'orders'
     });
-    const result = await executeAgentRequest('df-svelte', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete-page',
         module: 'orders'
     });
@@ -136,7 +136,7 @@ test('a page used by its route is deleted together with the route', async () => 
         name: 'carts'
     });
     await expect(
-        executeAgentRequest('df-svelte', {
+        executeAgentRequest('df-refactor', {
             operation: 'delete-page',
             module: 'carts',
             deleteRoute: false
@@ -224,7 +224,7 @@ test('moving a widget renames its files, imports and story title', async () => {
 
 <OrdersWidget />`
     );
-    await executeAgentRequest('df-svelte', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-widget',
         module: 'orders',
         name: 'sales/purchases'
@@ -303,7 +303,7 @@ test('UI-kit components and shared models are listed, moved and deleted', async 
             file: `${svelteFolder}/shared/model/create-debounce.svelte.ts`
         }
     ]);
-    await executeAgentRequest('df-svelte', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-shared-model',
         module: 'debounce',
         name: 'throttle'
@@ -318,12 +318,12 @@ test('UI-kit components and shared models are listed, moved and deleted', async 
             name: 'debounce'
         })
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
-    await executeAgentRequest('df-svelte', {
+    await executeAgentRequest('df-refactor', {
         operation: 'delete-shared-model',
         module: 'throttle'
     });
     expect(exists(`${svelteFolder}/shared`)).toBe(false);
-    await executeAgentRequest('df-svelte', {
+    await executeAgentRequest('df-refactor', {
         operation: 'delete-ui-kit-component',
         module: 'button'
     });
@@ -378,4 +378,49 @@ test('df-lint applies the frontend rules to Svelte modules', async () => {
             '[presentation/svelte/shared/model] a shared model imports a bounded context, UI-kit, widget or page:'
         ])
     );
+});
+
+test('df-refactor moves Svelte modules without a backend; df-svelte only creates them', async () => {
+    await executeAgentRequest('df-svelte', {
+        operation: 'page',
+        name: 'orders'
+    });
+    await expect(
+        executeAgentRequest('df-svelte', {
+            operation: 'move-page',
+            module: 'orders',
+            name: 'invoices'
+        })
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    // The schema follows the configured frontend: Svelte has shared models.
+    await expect(
+        executeAgentRequest('df-refactor', {
+            operation: 'move-shared-hook',
+            module: 'debounce',
+            name: 'throttle'
+        })
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await expect(
+        executeAgentRequest('df-refactor', {
+            operation: 'delete',
+            context: 'sales',
+            module: 'query:orders'
+        })
+    ).rejects.toMatchObject({ code: 'BACKEND_NOT_CONFIGURED' });
+    const operations = (
+        describeAgentCommand('df-refactor').requestSchema as unknown as {
+            oneOf: { properties: { operation: { const: string } } }[];
+        }
+    ).oneOf.map((option) => option.properties.operation.const);
+    expect(operations).toEqual(
+        expect.arrayContaining(['move', 'move-page', 'move-shared-model'])
+    );
+    expect(operations).not.toContain('move-shared-hook');
+    const moved = await executeAgentRequest('df-refactor', {
+        operation: 'move-page',
+        module: 'orders',
+        name: 'invoices',
+        moveRoute: true
+    });
+    expect(moved.ok).toBe(true);
 });

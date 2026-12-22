@@ -66,7 +66,7 @@ export const frontendOperations = (
     };
 };
 
-/** Menu items of df-react and df-svelte → agent operations. */
+/** Menu items of df-react and df-svelte → agent operations: new modules. */
 export const frontendMenu = (
     framework: FrontendFramework
 ): [string, string][] => {
@@ -76,13 +76,23 @@ export const frontendMenu = (
         ['New widget', 'widget'],
         ['New page', 'page'],
         ['New UI-kit component', 'ui-kit-component'],
-        [`New ${title}`, shared],
-        ['Move or rename widget', 'move-widget'],
+        [`New ${title}`, shared]
+    ];
+};
+
+/** Menu items of df-refactor for frontend modules → agent operations. */
+export const frontendRefactorMenu = (
+    framework: FrontendFramework
+): [string, string][] => {
+    const shared = sharedLogicOperation[framework];
+    const title = framework === 'svelte' ? 'shared model' : 'shared hook';
+    return [
         ['Move or rename page', 'move-page'],
+        ['Move or rename widget', 'move-widget'],
         ['Move or rename UI-kit component', 'move-ui-kit-component'],
         [`Move or rename ${title}`, `move-${shared}`],
-        ['Delete widget', 'delete-widget'],
         ['Delete page', 'delete-page'],
+        ['Delete widget', 'delete-widget'],
         ['Delete UI-kit component', 'delete-ui-kit-component'],
         [`Delete ${title}`, `delete-${shared}`]
     ];

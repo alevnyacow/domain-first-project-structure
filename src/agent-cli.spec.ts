@@ -439,7 +439,7 @@ test('React requests support nested names and moving generated modules', async (
     expect(created.files.created).toContain(
         'src/presentation/react/widgets/admin/orders/admin-orders-widget.tsx'
     );
-    const moved = await executeAgentRequest('df-react', {
+    const moved = await executeAgentRequest('df-refactor', {
         operation: 'move-widget',
         module: 'admin/orders',
         name: 'backoffice/orders'
@@ -470,7 +470,7 @@ test('Next.js pages get an App Router route that renders the page component', as
 export default function Page() {
     return <AdminUsersPage />
 }`);
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'admin/users',
         name: 'backoffice/users',
@@ -491,7 +491,7 @@ test('moving a Next.js page moves its route files; child routes stay', async () 
     });
     write('app/admin/users/layout.tsx', 'export default function Layout() {}');
     write('app/admin/users/[id]/page.tsx', 'export default function User() {}');
-    const preview = await executeAgentRequest('df-react', {
+    const preview = await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'admin/users',
         name: 'backoffice/users',
@@ -503,7 +503,7 @@ test('moving a Next.js page moves its route files; child routes stay', async () 
             'app/admin/users/layout.tsx'
         ])
     );
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'admin/users',
         name: 'backoffice/users'
@@ -528,7 +528,7 @@ test('an emptied route folder is removed, and a taken target route is never repl
         operation: 'page',
         name: 'orders'
     });
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'orders',
         name: 'purchases'
@@ -538,7 +538,7 @@ test('an emptied route folder is removed, and a taken target route is never repl
 
     await executeAgentRequest('df-react', { operation: 'page', name: 'carts' });
     write('app/baskets/page.tsx', 'custom route');
-    const result = await executeAgentRequest('df-react', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'carts',
         name: 'baskets'
@@ -550,14 +550,14 @@ test('an emptied route folder is removed, and a taken target route is never repl
     );
     // A route at the page path that doesn't render the page isn't its route.
     await expect(
-        executeAgentRequest('df-react', {
+        executeAgentRequest('df-refactor', {
             operation: 'move-page',
             module: 'baskets',
             name: 'trolleys',
             moveRoute: true
         })
     ).rejects.toMatchObject({ code: 'UNUSED_PARAMETERS' });
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-page',
         module: 'baskets',
         name: 'trolleys'
@@ -827,7 +827,7 @@ test('backend moves and entity creation use stable unit IDs and preserve aggrega
         aggregate: 'order',
         name: 'line'
     });
-    const moved = await executeAgentRequest('df-scaffold', {
+    const moved = await executeAgentRequest('df-refactor', {
         operation: 'move',
         context: 'sales',
         module: 'entity:order/line',
@@ -951,7 +951,7 @@ test('deleting an unused query removes its contract, implementations, wire and e
         ...query,
         dependencies: { PrismaOrdersQuery: [] }
     });
-    const result = await executeAgentRequest('df-scaffold', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete',
         context: 'sales',
         module: 'query:orders'
@@ -981,7 +981,7 @@ test('a module still in use is not deleted, and the uses are listed', async () =
         name: 'place-order',
         dependencies: { PlaceOrderUseCase: ['sales:OrdersQuery'] }
     });
-    const error = await executeAgentRequest('df-scaffold', {
+    const error = await executeAgentRequest('df-refactor', {
         operation: 'delete',
         context: 'sales',
         module: 'query:orders'
@@ -1018,7 +1018,7 @@ test('deleting an aggregate removes its folder and its in-memory DB section', as
         aggregate: 'order',
         name: 'line'
     });
-    const result = await executeAgentRequest('df-scaffold', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete',
         context: 'sales',
         module: 'aggregate:order'
@@ -1055,13 +1055,13 @@ test('deleting an entity drops its re-export, unless the aggregate barrel still 
         "import { Line } from '../aggregates/order'\nexport const total = (lines: Line[]) => lines.length"
     );
     await expect(
-        executeAgentRequest('df-scaffold', {
+        executeAgentRequest('df-refactor', {
             operation: 'delete',
             context: 'sales',
             module: 'entity:order/line'
         })
     ).rejects.toMatchObject({ code: 'DELETE_NOT_ALLOWED' });
-    const result = await executeAgentRequest('df-scaffold', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete',
         context: 'sales',
         module: 'entity:order/note'
@@ -1083,7 +1083,7 @@ test('deleting an unused widget removes its folder; a widget in use stays', asyn
         page,
         `${read(page)}\nimport { OrdersListWidget } from '../widgets/orders/list'`
     );
-    const error = await executeAgentRequest('df-react', {
+    const error = await executeAgentRequest('df-refactor', {
         operation: 'delete-widget',
         module: 'orders/list'
     }).catch((caught) => caught);
@@ -1091,7 +1091,7 @@ test('deleting an unused widget removes its folder; a widget in use stays', asyn
     expect(error.details.usedBy).toEqual([
         [page, 'src/presentation/react/widgets/orders/list']
     ]);
-    const result = await executeAgentRequest('df-react', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete-widget',
         module: 'orders/filters'
     });
@@ -1109,7 +1109,7 @@ test('deleting a Next.js page deletes its route by default; a kept route blocks 
     });
     write('app/admin/users/layout.tsx', 'export default function Layout() {}');
     write('app/admin/users/[id]/page.tsx', 'export default function User() {}');
-    const blocked = await executeAgentRequest('df-react', {
+    const blocked = await executeAgentRequest('df-refactor', {
         operation: 'delete-page',
         module: 'admin/users',
         deleteRoute: false
@@ -1117,7 +1117,7 @@ test('deleting a Next.js page deletes its route by default; a kept route blocks 
     expect(blocked).toMatchObject({ code: 'DELETE_NOT_ALLOWED' });
     expect(blocked.details.usedBy[0][0]).toBe('app/admin/users/page.tsx');
 
-    const result = await executeAgentRequest('df-react', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete-page',
         module: 'admin/users'
     });
@@ -1140,13 +1140,13 @@ test('a page without its own route takes no deleteRoute', async () => {
         name: 'orders'
     });
     await expect(
-        executeAgentRequest('df-react', {
+        executeAgentRequest('df-refactor', {
             operation: 'delete-page',
             module: 'orders',
             deleteRoute: true
         })
     ).rejects.toMatchObject({ code: 'UNUSED_PARAMETERS' });
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'delete-page',
         module: 'orders'
     });
@@ -1177,7 +1177,7 @@ test('UI-kit components and shared hooks move with their files, names, story tit
         "import { Button, type ButtonProps } from '../ui-kit/button'\nimport { useDebounce } from '../hooks/use-debounce'\nexport const props: ButtonProps = {}\nexport const parts = [Button, useDebounce]"
     );
     const kit = 'src/presentation/react/ui-kit';
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-ui-kit-component',
         module: 'button',
         name: 'primary-button'
@@ -1192,7 +1192,7 @@ test('UI-kit components and shared hooks move with their files, names, story tit
     expect(read(`${kit}/primary-button/index.ts`)).toBe(
         "export * from './primary-button'"
     );
-    await executeAgentRequest('df-react', {
+    await executeAgentRequest('df-refactor', {
         operation: 'move-shared-hook',
         module: 'debounce',
         name: 'use-throttle'
@@ -1238,7 +1238,7 @@ test('a UI-kit component in use is not deleted; an unused hook is', async () => 
         'src/presentation/react/widgets/card.tsx',
         "import { Badge } from '../ui-kit/badge'\nexport const parts = [Badge]"
     );
-    const error = await executeAgentRequest('df-react', {
+    const error = await executeAgentRequest('df-refactor', {
         operation: 'delete-ui-kit-component',
         module: 'badge'
     }).catch((caught) => caught);
@@ -1249,7 +1249,7 @@ test('a UI-kit component in use is not deleted; an unused hook is', async () => 
             'src/presentation/react/ui-kit/badge'
         ]
     ]);
-    const result = await executeAgentRequest('df-react', {
+    const result = await executeAgentRequest('df-refactor', {
         operation: 'delete-shared-hook',
         module: 'toggle'
     });
@@ -1436,4 +1436,28 @@ test('only modules without infrastructure get unit specs', async () => {
         `${sales}/domain/value-objects/money.value-object.spec.ts`,
         `${sales}/presentation/services/formatting-presentation-service.spec.ts`
     ]);
+});
+
+test('df-scaffold only creates modules: changes to existing ones belong to df-refactor', async () => {
+    await executeAgentRequest('df-scaffold', query);
+    await expect(
+        executeAgentRequest('df-scaffold', {
+            operation: 'move',
+            context: 'sales',
+            module: 'query:orders',
+            name: 'customer-orders'
+        })
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    await expect(
+        executeAgentRequest('df-refactor', { ...query, name: 'invoices' })
+    ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(describeAgentCommand('df-refactor').requestSchema).toMatchObject({
+        oneOf: expect.arrayContaining([
+            expect.objectContaining({
+                properties: expect.objectContaining({
+                    operation: { type: 'string', const: 'move' }
+                })
+            })
+        ])
+    });
 });

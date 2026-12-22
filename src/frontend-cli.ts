@@ -17,7 +17,7 @@ const texts: Record<
         help: `Usage: df-react
 
 Scaffolds React modules of a Domain-First project: pages, widgets, UI-kit
-components and shared hooks, and moves or renames pages and widgets.
+components and shared hooks. To move, rename or delete them, use df-refactor.
 Needs frontend.react in domain-first.project-structure.config.json.`,
         notConfigured:
             'React is not configured: run df-init --section frontend or add Storybook with df-integration.'
@@ -27,8 +27,8 @@ Needs frontend.react in domain-first.project-structure.config.json.`,
         help: `Usage: df-svelte
 
 Scaffolds Svelte 5 modules of a Domain-First project: pages, widgets, UI-kit
-components and shared models (create… in .svelte.ts), and moves, renames or deletes
-them. With SvelteKit, pages get their routes in src/routes.
+components and shared models (create… in .svelte.ts). To move, rename or
+delete them, use df-refactor. With SvelteKit, pages get their routes in src/routes.
 Needs frontend.svelte in domain-first.project-structure.config.json.`,
         notConfigured:
             'Svelte is not configured: run df-init --section frontend.'

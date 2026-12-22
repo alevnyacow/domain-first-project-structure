@@ -1,33 +1,34 @@
 ---
 name: df-ps-svelte
-description: Build the Svelte part of a Domain-First project with the `df-svelte` CLI (@domain-first/project-structure) — choose between pages, widgets (separated UI, headless, monolithic), UI-kit components and shared models (Svelte 5 runes, `create…` factories), generate them with Storybook stories and SvelteKit routes, move, rename or delete them, and implement them against the backend without importing bounded contexts. Use when the project has domain-first.project-structure.config.json with frontend.svelte configured and the user asks for screens, UI blocks, components, runes, reusable reactive logic or stories, or to move, rename or regroup a page or widget.
+description: Build the Svelte part of a Domain-First project with the `df-svelte` CLI (@domain-first/project-structure) — choose between pages, widgets (separated UI, headless, monolithic), UI-kit components and shared models (Svelte 5 runes, `create…` factories), generate them with Storybook stories and SvelteKit routes, move, rename or delete them with `df-refactor`, and implement them against the backend without importing bounded contexts. Use when the project has domain-first.project-structure.config.json with frontend.svelte configured and the user asks for screens, UI blocks, components, runes, reusable reactive logic or stories, or to move, rename or regroup a page or widget.
 ---
 
 # Svelte modules with df-svelte
 
-Svelte modules live in `<rootFolder>/presentation/svelte/` (`…/svelte/` below) and come only from `df-svelte`. The modules, their kinds and the rules are those of `df-ps-react`; this skill lists only what differs. The mandatory rules of `df-ps-scaffold` apply here too: an approved work plan before any new file (rule 1), new files only through the CLI or its listed exceptions (rule 2).
+Svelte modules live in `<rootFolder>/presentation/svelte/` (`…/svelte/` below) and come only from `df-svelte`; `df-refactor` moves, renames and deletes them. The modules, their kinds and the rules are those of `df-ps-react`; this skill lists only what differs. The mandatory rules of `df-ps-scaffold` apply here too: an approved work plan before any new file (rule 1), new files only through the CLI or its listed exceptions (rule 2).
 
 ## Workflow
 
 1. Read `domain-first.project-structure.config.json`: source root is `project.rootFolder`; Svelte is enabled by `frontend.svelte`; `frontend.svelte.framework` is `svelte` or `sveltekit`, and both use `df-svelte`. Stories use `frontend.svelte.storybookFramework` (`@storybook/svelte-vite` or `@storybook/sveltekit`). A config of an earlier major version (`CONFIG_OUTDATED`): ask the user to run `npx df-upgrade`; never run it yourself. Without the config, tell the user to run `npx df-init`; without Svelte configured, tell them to run `npx df-init --section frontend`. Initialization and configuration belong to the human: do not run `df-init` or edit these settings yourself.
 2. A feature that also needs backend work → plan it with `df-ps-plan-feature`; Svelte runs come last in the plan.
 3. Choose a module for each piece of UI by "Choosing the module" of `df-ps-react`: page, widget, UI-kit component, shared model (React's shared hook: Svelte has no hooks). Widgets never import each other; the widget type defaults to `with separated ui`.
-4. Show the work plan in the format of `df-ps-scaffold/references/work-plan.md` (the frontend block, `df-svelte` runs) and **stop until it's approved**. Details holds the widget type and, for a page move or delete with SvelteKit, whether the route follows.
-5. Run the generators with `df-svelte --request` JSON in plan order (shared models → UI-kit → widgets → pages); check each output.
+4. Show the work plan in the format of `df-ps-scaffold/references/work-plan.md` (the frontend block, `df-svelte` and `df-refactor` runs) and **stop until it's approved**. Details holds the widget type and, for a page move or delete with SvelteKit, whether the route follows.
+5. Run the generators with `df-svelte --request` JSON (moves and deletions: `df-refactor --request`) in plan order (shared models → UI-kit → widgets → pages); check each output.
 6. Implement ("Implementing"), after the backend and the regenerated API client.
 7. Run `npx df-lint` and the project's svelte-check/lint/tests. Report against the plan.
 
 ## Running df-svelte
 
-Prefer `npx df-svelte --describe` and `npx df-svelte --request` JSON. The operations and fields are those of `df-react` (`page`, `widget`, `ui-kit-component`, `move-*`, `delete-*`), with `shared-model`, `move-shared-model` and `delete-shared-model` in place of the `shared-hook` ones; `--describe` lists current Svelte modules as `svelteModules` (shared models with kind `model`). For example:
+Prefer `npx df-svelte --describe` and `npx df-svelte --request` JSON. The operations and fields are those of `df-react` (`page`, `widget`, `ui-kit-component`), with `shared-model` in place of `shared-hook`. Moving, renaming and deleting are `df-refactor` operations (`move-*`, `delete-*`), with `move-shared-model` and `delete-shared-model` in place of the `shared-hook` ones; `--describe` lists current Svelte modules as `svelteModules` (shared models with kind `model`). For example:
 
 ```bash
 npx df-svelte --request '{"operation":"widget","name":"cart","widgetType":"separated"}'
+npx df-refactor --request '{"operation":"move-shared-model","module":"cart","name":"basket"}'
 ```
 
 Generated files and story templates: `references/generators.md`. Previews, overwrite control and JSON results: `df-ps-scaffold` [agent-mode.md](../df-ps-scaffold/references/agent-mode.md). If the CLI cannot run, report the failure and give the user the prepared JSON command. Never hand-write its output.
 
-Moving, renaming and deleting go through df-svelte, never by hand, with an approved plan, exactly as in `df-ps-react` ("Moving and renaming"). With SvelteKit, moving a page can move its route folder (`src/routes/<name>/`: `+page.svelte`, `+page.ts`, `+layout.svelte`…; child routes stay) and so change its URL (`moveRoute`); deleting a page can delete its route (`deleteRoute`). State it in the plan, and ask the user when the request doesn't say.
+Moving, renaming and deleting go through df-refactor (`Svelte` in its menu), never by hand, with an approved plan, exactly as in `df-ps-react` ("Moving and renaming"). With SvelteKit, moving a page can move its route folder (`src/routes/<name>/`: `+page.svelte`, `+page.ts`, `+layout.svelte`…; child routes stay) and so change its URL (`moveRoute`); deleting a page can delete its route (`deleteRoute`). State it in the plan, and ask the user when the request doesn't say.
 
 ### Files you may create by hand
 

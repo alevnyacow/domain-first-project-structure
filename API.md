@@ -30,9 +30,13 @@ Technical specification of the command-line interface of `@domain-first/project-
 - [Wiring](#wiring)
     - [`envBranchedWire`](#envbranchedwire)
     - [Dependency selection](#dependency-selection)
+    - [Dependency rules](#dependency-rules)
+- [`df-refactor`](#df-refactor)
     - [Wire dependency](#wire-dependency)
     - [Move or rename](#move-or-rename)
-    - [Dependency rules](#dependency-rules)
+    - [Delete](#delete)
+    - [Move or rename page / widget](#move-or-rename-page--widget)
+    - [Delete page / widget](#delete-page--widget)
 - [Unit tests](#unit-tests)
 - [Integration tests](#integration-tests)
 - [React modules (`df-react`)](#react-modules-df-react)
@@ -40,8 +44,6 @@ Technical specification of the command-line interface of `@domain-first/project-
     - [New widget](#new-widget)
     - [New UI-kit component](#new-ui-kit-component)
     - [New shared hook](#new-shared-hook)
-    - [Move or rename page / widget](#move-or-rename-page--widget)
-    - [Delete page / widget](#delete-page--widget)
 - [Svelte modules (`df-svelte`)](#svelte-modules-df-svelte)
 - [Integrations](#integrations)
     - [REST endpoint generator](#rest-endpoint-generator)
@@ -75,12 +77,12 @@ Notation used below:
 | Property       | Value                                                    |
 | -------------- | -------------------------------------------------------- |
 | Name           | `@domain-first/project-structure`                        |
-| Binaries       | `df-init`, `df-scaffold`, `df-react`, `df-svelte`, `df-integration`, `df-skills`, `df-lint`, `df-upgrade`, `df-graph` |
+| Binaries       | `df-init`, `df-scaffold`, `df-refactor`, `df-react`, `df-svelte`, `df-integration`, `df-skills`, `df-lint`, `df-upgrade`, `df-graph` |
 | Programmatic   | None: the package is a CLI and exports no public API     |
 | Shipped files  | `dist`, `bin`, `skills`                                  |
 | Dependencies   | `@inquirer/prompts`, `zod`                               |
 | Runtime        | Node.js 22.13+ within the Node 22 release line, or 24+   |
-| Interaction    | `df-scaffold`, `df-react`, `df-svelte`, `df-integration`: interactive by default, or `--describe` / `--request <json|->`; `df-init` stays interactive with `--section` and `--help` |
+| Interaction    | `df-scaffold`, `df-refactor`, `df-react`, `df-svelte`, `df-integration`: interactive by default, or `--describe` / `--request <json|->`; `df-init` stays interactive with `--section` and `--help` |
 
 ## Commands overview
 
@@ -88,8 +90,9 @@ Notation used below:
 | ---------------- | -------------------------------------------------------------------- | ----------------------------- |
 | `df-init`        | Initializes a project: the configuration file and Shared Kernel files | [`df-init`](#df-init)         |
 | `df-scaffold`    | Scaffolds bounded contexts and their components                      | [`df-scaffold`](#df-scaffold) |
-| `df-react`       | Scaffolds, moves and renames React modules                           | [React modules](#react-modules-df-react) |
-| `df-svelte`      | Scaffolds, moves and renames Svelte modules                          | [Svelte modules](#svelte-modules-df-svelte) |
+| `df-refactor`    | Wires dependencies into, moves, renames and deletes existing modules, backend and frontend | [`df-refactor`](#df-refactor) |
+| `df-react`       | Scaffolds React modules                                              | [React modules](#react-modules-df-react) |
+| `df-svelte`      | Scaffolds Svelte modules                                             | [Svelte modules](#svelte-modules-df-svelte) |
 | `df-integration` | Adds integrations: Storybook, Prisma, Drizzle, Vitest, Playwright, OpenAPI, … | [Integrations](#integrations) |
 | `df-skills`      | Copies the bundled agent skills into a project or the home directory | [`df-skills`](#df-skills)     |
 | `df-lint`        | Reports code that breaks the Domain-First rules                      | [`df-lint`](#df-lint)         |
@@ -99,6 +102,7 @@ Notation used below:
 ```bash
 npx df-init
 npx df-scaffold
+npx df-refactor
 npx df-react
 npx df-svelte
 npx df-integration
@@ -110,11 +114,12 @@ npx df-graph [--context <name>] [--json | --markdown | --html] [--out <file>]
 
 ## Non-interactive JSON mode
 
-`df-scaffold`, `df-react`, `df-svelte` and `df-integration` support a machine-readable interface for agents. Their ordinary invocation keeps the interactive workflow. `df-init` and `df-upgrade` remain human commands; `df-lint`, `df-skills` and `df-graph` already run without interactive generation menus.
+`df-scaffold`, `df-refactor`, `df-react`, `df-svelte` and `df-integration` support a machine-readable interface for agents. Their ordinary invocation keeps the interactive workflow. `df-init` and `df-upgrade` remain human commands; `df-lint`, `df-skills` and `df-graph` already run without interactive generation menus.
 
 ```bash
 npx df-scaffold --describe
 npx df-scaffold --request '{"operation":"query","context":"sales","name":"orders","implementation":{"type":"prisma","save":false},"dependencies":{"PrismaOrdersQuery":["shared-kernel:PrismaInfrastructureService"]}}'
+npx df-refactor --request '{"operation":"move","context":"sales","module":"query:orders","name":"customer-orders"}'
 npx df-react --request '{"operation":"page","name":"admin/orders"}'
 npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 ```
@@ -141,7 +146,7 @@ With the Testcontainers integration and `wire`, each contract also lists `integr
 
 ### Operations and options
 
-The installed schema is authoritative and rejects unknown fields. Backend operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`, `wire-dependency`, `move`, `delete`. React operations are `page`, `widget`, `ui-kit-component`, `shared-hook`, `move-page`, `move-widget`, `delete-page`, `delete-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-ui-kit-component`, `delete-shared-hook`. Integrations use `operation: "add"` and an `integrations` list.
+The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `move`, `delete`, each with a `context`, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths. Shared Kernel restrictions match the menus.
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. With the Testcontainers integration and `wire`, a newly entered primary type takes `integrationTests` (default `true`): whether its implementations get [integration specs](#integration-tests); it is refused anywhere else. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
@@ -149,7 +154,7 @@ The installed schema is authoritative and rejects unknown fields. Backend operat
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
 - `dependencies` maps each implementation/class name to qualified dependency IDs. Omitted entries keep checked suggestions; an explicit `[]` disables suggestions. Every supplied group must apply to the operation, otherwise nothing is written.
 - New implementations select a `contract` and, with a branched wire, an explicit nonempty `environments` list. Their dependency groups refer to the new concrete class.
-- Backend moves select a unit ID in `module`, with optional `name`, `targetContext` and `aggregate`. React moves use `module` and a new nested `name`. Moves use the same validation/import rewriting as the menus.
+- Backend moves select a unit ID in `module`, with optional `name`, `targetContext` and `aggregate`. Frontend moves (`df-refactor`) use `module` and a new `name`, without `context`. Moves use the same validation/import rewriting as the menus.
 - Endpoints use `controller`, `method`, `path` and a qualified `handler` when a wired handler is available. A missing controller is created; without `controller`, the endpoint belongs to the context-root controller `(root)` (`/<context>/<path>`). REST tooling must already be configured.
 - Integration IDs are `storybook`, `rest-endpoint-generator`, `in-memory-db`, `prisma`, `drizzle`, `vitest`, `playwright`, `testcontainers`, `openapi`, `orval`. Optional integration-specific fields include `nextAdapter`, `svelteAdapter`, `withService`, `configureReact`, `replaceTestingLibrary`, `openapiPath`, `routePrefix`, `withExtractor`, `swaggerPage`, `targets`. Conditional configuration changes require their explicit boolean field. Script conflicts require `scriptConflicts: { "storybook": "keep" }` (`keep`, `replace`, `rename`); renames also use `scriptNames`.
 - `dryRun: true` computes the full proposed operation without writing anything.
@@ -260,9 +265,8 @@ After choosing a bounded context or the Shared Kernel, the CLI asks for a layer 
 | `Application`     | `New Query`, `New Command`, `New Use Case`, `New Port`, `New Service`        | `New Port`, `New Service`                            |
 | `Infrastructure`  | `New Service`, `New Helper`, `New Implementation`                            | `New Service`, `New Helper`, `New Implementation`    |
 | `Presentation`    | `New Handlers-REST Endpoint` (with `handlers-rest`), `New Service`           | `New Service`                                        |
-| `Wire dependency` | With `wire`: [Wire dependency](#wire-dependency)                             | With `wire`: [Wire dependency](#wire-dependency)     |
-| `Move or rename`  | [Move or rename](#move-or-rename)                                            | [Move or rename](#move-or-rename)                    |
-| `Delete`          | [Delete](#delete)                                                            | [Delete](#delete)                                    |
+
+Existing modules are changed by [`df-refactor`](#df-refactor): wiring a dependency, moving, renaming, deleting.
 
 ### In-memory DB
 
@@ -387,7 +391,7 @@ System choices are available in primary, test and **New Implementation** menus w
 | `@domain-first/types`         | Aggregate roots, entities and value objects extend `domainType()`.                                                |
 | `@domain-first/errors`        | The [Errors](#errors) generator; namespaces are created with the first error.                                     |
 | `@domain-first/handlers`      | `inputSchema` / `outputSchema` placeholders, `Handler` contracts and `defineHandler` implementations for use cases, commands and queries. |
-| `@domain-first/wire`          | `wireClass` factories under `wiring/`, [`envBranchedWire`](#envbranchedwire), dependency selection and the `Wire dependency` menu. |
+| `@domain-first/wire`          | `wireClass` factories under `wiring/`, [`envBranchedWire`](#envbranchedwire), dependency selection and [`df-refactor`'s `Wire dependency`](#wire-dependency). |
 | `@domain-first/handlers-rest` | The `New Handlers-REST Endpoint` generator and the OpenAPI and Orval integrations.                                |
 
 The CLI does not install these packages. [`df-init`](#df-init) prints the install command for the missing ones.
@@ -544,7 +548,7 @@ With `prisma` the name above gives `infrastructure/helpers/prisma/mappers/prisma
 - An implementation sees helpers of its own type, in its context and the Shared Kernel. Infrastructure services see all helpers. A helper sees helpers of its own type.
 - A helper imports domain models, other helpers and, with `import type`, query, command and port contracts. It doesn't import repositories, domain services or other infrastructure.
 
-Helpers are not modules: `Move or rename` and `Delete` don't list them, and they are moved and deleted by hand.
+Helpers are not modules: `df-refactor`'s `Move or rename` and `Delete` don't list them, and they are moved and deleted by hand.
 
 ### New Use Case
 
@@ -757,48 +761,6 @@ Each selected module is added, in order:
 
 Foreign handlers get context-qualified import aliases, e.g. `InvoiceQuery as BillingInvoiceQuery` and `wireInvoiceQuery as wireBillingInvoiceQuery`; occupied names receive a numeric suffix. Already wired dependencies are identified by their imported file, so equal names in different contexts remain separate choices. Each implementation keeps its own dependency list.
 
-### Wire dependency
-
-`Layer: Wire dependency` adds dependencies to an existing module of the selected context or the Shared Kernel.
-
-1. `Module:` lists the wired modules. An env-branched module is listed once per implementation: `OrderRepository (prisma)`, `OrderRepository (in-memory)`. REST endpoints are not listed.
-2. The [dependency selection](#dependency-selection) runs for the chosen module or implementation only.
-
-Prints `No wired modules here yet.` when there are no modules, and `No dependencies available for this module.` when there is nothing to add.
-
-### Move or rename
-
-`Layer: Move or rename` renames a module of the selected context or the Shared Kernel, or moves it to another bounded context or the Shared Kernel. Modules are found by their file layout, so it works without `wire` too.
-
-1. `Module:` lists aggregates, entities, value objects, services, ports, queries, commands and use cases, grouped by kind. Entities and value objects of an aggregate show it: `order-line (order)`.
-2. `Move to:` the current place (`(stays)`), every bounded context, and the Shared Kernel for the kinds it has: entities, value objects, services and ports.
-3. `Aggregate:` for entities and value objects, when the target context has aggregates: `No aggregate` or one of them.
-4. `New name:` kebab-case, the current name by default. A taken target file, a kind the Shared Kernel doesn't have, or the same name and place are rejected.
-
-| Unit                   | Moves with it                                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------- |
-| Aggregate              | Its folder (root, repository contract, barrel, entities and value objects inside, specs), repository implementations, wire, [integration specs](#integration-tests) |
-| Entity, value object   | The file and its spec                                                                           |
-| Service                | The file, its spec, wire and [integration spec](#integration-tests)                             |
-| Use case               | The file, its spec and wire                                                                     |
-| Query, command, port   | The contract, its spec, every implementation, the wire and [integration specs](#integration-tests) |
-
-Every import of the module in the project follows it, relative paths and tsconfig aliases. With a new name, the names derived from it change in the module and in every file that imports it, directly or through a barrel: the class (`OrderRepository`), its implementations (`PrismaOrderRepository`), its wire (`wireOrderRepository`), the factory names integration specs import (`wirePrismaOrderRepository`) and constructor parameters of dependents (`orderRepository`). Inside the module, the variable form and the `describe` label of specs change too. Renaming an aggregate renames its [in-memory DB](#in-memory-db) section: `orders = this.section<Order>('ORDERS')` and accesses like `inMemoryDbInfrastructureService.orders`. An entity or value object leaving its aggregate is no longer re-exported by it, and files importing it from the aggregate's barrel import it from its new file; joining an aggregate adds the re-export.
-
-Before anything changes, the CLI checks bounded context isolation after the move, allowing cross-context port adapters and matching wiring dependencies described below. Other imports between contexts are forbidden; the Shared Kernel may import only a context's `domain/errors` (and the in-memory DB its domain models). When the move breaks it, the CLI prints `Nothing was moved: these imports would cross a bounded context boundary.`, every such import with paths after the move, and nothing is changed. Otherwise it lists the files to move and to update and asks `Apply?`.
-
-### Delete
-
-`Layer: Delete` deletes a module of the selected context or the Shared Kernel. Modules are found by their file layout, as for [Move or rename](#move-or-rename).
-
-1. `Module to delete:` lists the same modules as Move or rename, grouped by kind.
-2. When other files still import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes. Uses through an aggregate's barrel count when the import names the entity or value object.
-3. Otherwise it lists the files to delete and to update, and asks `Delete?` (default: No).
-
-Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a service or use case with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
-
-In JSON mode, `{ "operation": "delete", "context": "sales", "module": "query:orders" }`; a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
-
 ### Dependency rules
 
 What a module may depend on is decided by its kind: the folder of its wire under `wiring/`. Repositories, commands, queries and ports are their implementations here, so they follow infrastructure. Dependency selection, `Wire dependency` and [`df-lint`](#df-lint) use the same rules.
@@ -855,6 +817,103 @@ Modules of the context and the Shared Kernel follow the same rules. Kinds missin
 ```
 
 REST endpoints are never offered as dependencies.
+
+## `df-refactor`
+
+`npx df-refactor` changes modules that already exist: their dependencies, names and places. Its [run lifecycle](#run-lifecycle), [project root](#project-root), configuration checks and staging are those of `df-scaffold`. It asks where the module lives, then for one operation:
+
+| Owner | Shown when | Operations |
+| --- | --- | --- |
+| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
+| `React` or `Svelte` | `frontend.react` or `frontend.svelte` is configured | [`Move or rename …`](#move-or-rename-page--widget), [`Delete …`](#delete-page--widget) of pages, widgets, UI-kit components and shared hooks (Svelte: shared models) |
+
+It needs the backend or the frontend configured; with neither it prints `Neither backend nor frontend is configured: run df-init --section backend or df-init --section frontend.` and exits with 1.
+
+In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `move` and `delete`, each with a `context`; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
+
+### Wire dependency
+
+`Wire dependency` (with `wire`) adds dependencies to an existing module of the selected context or the Shared Kernel.
+
+1. `Module:` lists the wired modules. An env-branched module is listed once per implementation: `OrderRepository (prisma)`, `OrderRepository (in-memory)`. REST endpoints are not listed.
+2. The [dependency selection](#dependency-selection) runs for the chosen module or implementation only.
+
+Prints `No wired modules here yet.` when there are no modules, and `No dependencies available for this module.` when there is nothing to add.
+
+### Move or rename
+
+`Move or rename` renames a module of the selected context or the Shared Kernel, or moves it to another bounded context or the Shared Kernel. Modules are found by their file layout, so it works without `wire` too.
+
+1. `Module:` lists aggregates, entities, value objects, services, ports, queries, commands and use cases, grouped by kind. Entities and value objects of an aggregate show it: `order-line (order)`.
+2. `Move to:` the current place (`(stays)`), every bounded context, and the Shared Kernel for the kinds it has: entities, value objects, services and ports.
+3. `Aggregate:` for entities and value objects, when the target context has aggregates: `No aggregate` or one of them.
+4. `New name:` kebab-case, the current name by default. A taken target file, a kind the Shared Kernel doesn't have, or the same name and place are rejected.
+
+| Unit                   | Moves with it                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| Aggregate              | Its folder (root, repository contract, barrel, entities and value objects inside, specs), repository implementations, wire, [integration specs](#integration-tests) |
+| Entity, value object   | The file and its spec                                                                           |
+| Service                | The file, its spec, wire and [integration spec](#integration-tests)                             |
+| Use case               | The file, its spec and wire                                                                     |
+| Query, command, port   | The contract, its spec, every implementation, the wire and [integration specs](#integration-tests) |
+
+Every import of the module in the project follows it, relative paths and tsconfig aliases. With a new name, the names derived from it change in the module and in every file that imports it, directly or through a barrel: the class (`OrderRepository`), its implementations (`PrismaOrderRepository`), its wire (`wireOrderRepository`), the factory names integration specs import (`wirePrismaOrderRepository`) and constructor parameters of dependents (`orderRepository`). Inside the module, the variable form and the `describe` label of specs change too. Renaming an aggregate renames its [in-memory DB](#in-memory-db) section: `orders = this.section<Order>('ORDERS')` and accesses like `inMemoryDbInfrastructureService.orders`. An entity or value object leaving its aggregate is no longer re-exported by it, and files importing it from the aggregate's barrel import it from its new file; joining an aggregate adds the re-export.
+
+Before anything changes, the CLI checks bounded context isolation after the move, allowing cross-context port adapters and matching wiring dependencies described below. Other imports between contexts are forbidden; the Shared Kernel may import only a context's `domain/errors` (and the in-memory DB its domain models). When the move breaks it, the CLI prints `Nothing was moved: these imports would cross a bounded context boundary.`, every such import with paths after the move, and nothing is changed. Otherwise it lists the files to move and to update and asks `Apply?`.
+
+### Delete
+
+`Delete` deletes a module of the selected context or the Shared Kernel. Modules are found by their file layout, as for [Move or rename](#move-or-rename).
+
+1. `Module to delete:` lists the same modules as Move or rename, grouped by kind.
+2. When other files still import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes. Uses through an aggregate's barrel count when the import names the entity or value object.
+3. Otherwise it lists the files to delete and to update, and asks `Delete?` (default: No).
+
+Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a service or use case with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
+
+In JSON mode, `{ "operation": "delete", "context": "sales", "module": "query:orders" }`; a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
+
+### Move or rename page / widget
+
+With React configured, `df-refactor` → `React` lists `Move or rename page`, `Move or rename widget`, `Move or rename UI-kit component`, `Move or rename shared hook` and the four `Delete` operations below; with Svelte, `Svelte` lists the same ones with shared models ([Svelte modules](#svelte-modules-df-svelte)).
+
+**Prompts**
+
+| Prompt                              | Default          |
+| ----------------------------------- | ---------------- |
+| `Page:` / `Widget:`                 |                  |
+| `New name (folders split by "/"):`  | The current name |
+| `Move the Next.js route too: <from> → <to>? Its URL changes.` | Yes. Pages with Next.js only, see below |
+| `Apply?`                            | Yes              |
+
+**Behavior**
+
+- Lists pages and widgets generated by `df-react`. Prints `No pages generated by df-react were found.` (or `widgets`) when there are none.
+- A widget moves with its whole folder, assets included. A page moves with the files next to it that share its name, such as `<file>-page.module.css`.
+- File names, `<Name>Page`, `<Name>Widget…`, `use<Name>UIModel` and generated story titles follow the new name.
+- Imports of the module are updated across the project: relative imports and `tsconfig.json` `paths` aliases such as `@/`. Files importing it through barrels (`export * from`, `export { … } from`) get the renamed names too. Relative imports inside the module are adjusted to its new location.
+- The CLI prints the files to move and the files to update, then asks `Apply?`. Folders left empty are removed.
+- With Next.js (`frontend.react.framework: next`), a page's route at the same path, `app/<folders>/<name>/` (`src/app/…` when that folder exists), is offered to move along when its `page.tsx` renders `<Name>Page`. Yes moves the files of that route folder (`page.tsx`, `layout.tsx` and others) to the new path; subfolders are other routes and stay. Their imports are adjusted, and an emptied route folder is removed. No keeps the route where it is with its import updated. When the target route already has a `page.tsx`, nothing is asked and the CLI prints `<to>/page.tsx already exists: the route <from> stays.`
+- `Move or rename UI-kit component` and `Move or rename shared hook` work the same way with `UI-kit component:` / `Shared hook:` and `New name:`, without folders. A UI-kit component moves with its folder: its files, `<Name>`, `<Name>Props` and the `UI-kit/<Name>` story title follow the new name. A shared hook's `use-<name>.*` files and `use<Name>` follow it; the name is entered without `use-` (a leading `use-` is dropped, as in New shared hook).
+- Entering the current name renames files created before file names used the whole path: `pages/admin/users-page.tsx` becomes `pages/admin/admin-users-page.tsx`.
+- Prints `Nothing to change.` when nothing would change. Answering No prints `Cancelled: nothing was written.`
+
+### Delete page / widget
+
+**Prompts**
+
+| Prompt                              | Default |
+| ----------------------------------- | ------- |
+| `Page to delete:` / `Widget to delete:` |     |
+| `Delete its Next.js route too: <route>? Its URL stops working.` | Yes. Pages with Next.js and their own route only |
+| `Delete?`                           | No      |
+
+**Behavior**
+
+- Deletes the files that Move or rename would move: a widget's or UI-kit component's whole folder, a page or shared hook with the files next to it that share its name. Folders left empty are removed. `Delete UI-kit component` and `Delete shared hook` ask `UI-kit component to delete:` / `Shared hook to delete:`.
+- With Next.js, a page's own route (`app/<folders>/<name>/`, whose `page.tsx` renders `<Name>Page`) is offered to go too: Yes deletes the files of that route folder, while subfolders, which are other routes, stay. No keeps the route, which then still imports the page, so the deletion is refused.
+- While other files import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes.
+- In JSON mode, `delete-page` (`module`, optional `deleteRoute`, default true), `delete-widget`, `delete-ui-kit-component` and `delete-shared-hook` (`module`); a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
 
 ## Unit tests
 
@@ -913,7 +972,7 @@ An infrastructure service's spec imports `wire<Name>InfrastructureService` as is
 
 ## React modules (`df-react`)
 
-`npx df-react` asks for one operation: `New widget`, `New page`, `New UI-kit component`, `New shared hook`, `Move or rename widget`, `Move or rename page`, `Move or rename UI-kit component`, `Move or rename shared hook`, `Delete widget`, `Delete page`, `Delete UI-kit component` or `Delete shared hook`. It needs the configuration file and `frontend.react`; otherwise it prints `React is not configured: run df-init --section frontend or add Storybook with df-integration.` and exits with 1. Staging and overwrite confirmation work as in `df-scaffold`. Modules are written to `<rootFolder>/presentation/react`, `react/` below. None of them is wired or tested.
+`npx df-react` asks for one operation: `New widget`, `New page`, `New UI-kit component` or `New shared hook`. Moving, renaming and deleting them is done by [`df-refactor`](#move-or-rename-page--widget). It needs the configuration file and `frontend.react`; otherwise it prints `React is not configured: run df-init --section frontend or add Storybook with df-integration.` and exits with 1. Staging and overwrite confirmation work as in `df-scaffold`. Modules are written to `<rootFolder>/presentation/react`, `react/` below. None of them is wired or tested.
 
 ### New page
 
@@ -949,50 +1008,9 @@ Code names: `<Name>Widget`, `<Name>WidgetProps`, `<Name>WidgetUIProps`, `use<Nam
 
 **Output**: `react/hooks/use-<name>.ts` with `const use<Name> = () => ({})`.
 
-### Move or rename page / widget
-
-**Prompts**
-
-| Prompt                              | Default          |
-| ----------------------------------- | ---------------- |
-| `Page:` / `Widget:`                 |                  |
-| `New name (folders split by "/"):`  | The current name |
-| `Move the Next.js route too: <from> → <to>? Its URL changes.` | Yes. Pages with Next.js only, see below |
-| `Apply?`                            | Yes              |
-
-**Behavior**
-
-- Lists pages and widgets generated by `df-react`. Prints `No pages generated by df-react were found.` (or `widgets`) when there are none.
-- A widget moves with its whole folder, assets included. A page moves with the files next to it that share its name, such as `<file>-page.module.css`.
-- File names, `<Name>Page`, `<Name>Widget…`, `use<Name>UIModel` and generated story titles follow the new name.
-- Imports of the module are updated across the project: relative imports and `tsconfig.json` `paths` aliases such as `@/`. Files importing it through barrels (`export * from`, `export { … } from`) get the renamed names too. Relative imports inside the module are adjusted to its new location.
-- The CLI prints the files to move and the files to update, then asks `Apply?`. Folders left empty are removed.
-- With Next.js (`frontend.react.framework: next`), a page's route at the same path, `app/<folders>/<name>/` (`src/app/…` when that folder exists), is offered to move along when its `page.tsx` renders `<Name>Page`. Yes moves the files of that route folder (`page.tsx`, `layout.tsx` and others) to the new path; subfolders are other routes and stay. Their imports are adjusted, and an emptied route folder is removed. No keeps the route where it is with its import updated. When the target route already has a `page.tsx`, nothing is asked and the CLI prints `<to>/page.tsx already exists: the route <from> stays.`
-- `Move or rename UI-kit component` and `Move or rename shared hook` work the same way with `UI-kit component:` / `Shared hook:` and `New name:`, without folders. A UI-kit component moves with its folder: its files, `<Name>`, `<Name>Props` and the `UI-kit/<Name>` story title follow the new name. A shared hook's `use-<name>.*` files and `use<Name>` follow it; the name is entered without `use-` (a leading `use-` is dropped, as in New shared hook).
-- Entering the current name renames files created before file names used the whole path: `pages/admin/users-page.tsx` becomes `pages/admin/admin-users-page.tsx`.
-- Prints `Nothing to change.` when nothing would change. Answering No prints `Cancelled: nothing was written.`
-
-### Delete page / widget
-
-**Prompts**
-
-| Prompt                              | Default |
-| ----------------------------------- | ------- |
-| `Page to delete:` / `Widget to delete:` |     |
-| `Delete its Next.js route too: <route>? Its URL stops working.` | Yes. Pages with Next.js and their own route only |
-| `Delete?`                           | No      |
-
-**Behavior**
-
-- Deletes the files that Move or rename would move: a widget's or UI-kit component's whole folder, a page or shared hook with the files next to it that share its name. Folders left empty are removed. `Delete UI-kit component` and `Delete shared hook` ask `UI-kit component to delete:` / `Shared hook to delete:`.
-- With Next.js, a page's own route (`app/<folders>/<name>/`, whose `page.tsx` renders `<Name>Page`) is offered to go too: Yes deletes the files of that route folder, while subfolders, which are other routes, stay. No keeps the route, which then still imports the page, so the deletion is refused.
-- While other files import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes.
-- In JSON mode, `delete-page` (`module`, optional `deleteRoute`, default true), `delete-widget`, `delete-ui-kit-component` and `delete-shared-hook` (`module`); a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
-
-
 ## Svelte modules (`df-svelte`)
 
-`npx df-svelte` offers the operations of [`df-react`](#react-modules-df-react) for Svelte 5: `New widget`, `New page`, `New UI-kit component`, `New shared model`, and moving, renaming and deleting each of them. Svelte has no hooks (in SvelteKit, hooks are `hooks.server.ts` and `hooks.client.ts`): reusable reactive logic is a `create…` factory in a `.svelte.ts` module, a model. It needs the configuration file and `frontend.svelte`; otherwise it prints `Svelte is not configured: run df-init --section frontend.` and exits with 1. JSON requests take the operations and fields of `df-react`, with `shared-model`, `move-shared-model` and `delete-shared-model` in place of the `shared-hook` ones; `--describe` lists modules as `svelteModules`, shared models with kind `model`. Modules are written to `<rootFolder>/presentation/svelte`, `svelte/` below.
+`npx df-svelte` offers the operations of [`df-react`](#react-modules-df-react) for Svelte 5: `New widget`, `New page`, `New UI-kit component`, `New shared model`; [`df-refactor`](#move-or-rename-page--widget) moves, renames and deletes them. Svelte has no hooks (in SvelteKit, hooks are `hooks.server.ts` and `hooks.client.ts`): reusable reactive logic is a `create…` factory in a `.svelte.ts` module, a model. It needs the configuration file and `frontend.svelte`; otherwise it prints `Svelte is not configured: run df-init --section frontend.` and exits with 1. JSON requests take the operations and fields of `df-react`, with `shared-model` in place of `shared-hook` (and in `df-refactor`, `move-shared-model` and `delete-shared-model` in place of the `shared-hook` ones); `--describe` lists modules as `svelteModules`, shared models with kind `model`. Modules are written to `<rootFolder>/presentation/svelte`, `svelte/` below.
 
 | Module | Files |
 | --- | --- |
@@ -1030,7 +1048,7 @@ Stories get `// fill required props of <Name>WidgetUIProps` (`<Name>Props` for U
 
 Stories are CSF3 typed by `frontend.svelte.storybookFramework`: `import <Component> from './<file>.svelte'`, titles `UI-kit/<Name>` and `Widgets/<Folders>/<Name>`.
 
-With SvelteKit (`frontend.svelte.framework: sveltekit`), a page also gets its route at the same path, `src/routes/<folders>/<name>/+page.svelte`, which imports `<Name>Page` from the page file and renders it. An existing route file is kept and the CLI says to render the page there. Moving and deleting work as in `df-react`: imports with and without the `.svelte` extension are followed, and with SvelteKit the page's own route folder (whose `+page.svelte` renders `<Name>Page`) is offered to move or go along: `Move the SvelteKit route too: <from> → <to>? Its URL changes.`, `Delete its SvelteKit route too: <route>? Its URL stops working.` Its own files (`+page.svelte`, `+page.ts`, `+layout.svelte`…) follow; subfolders are other routes and stay.
+With SvelteKit (`frontend.svelte.framework: sveltekit`), a page also gets its route at the same path, `src/routes/<folders>/<name>/+page.svelte`, which imports `<Name>Page` from the page file and renders it. An existing route file is kept and the CLI says to render the page there. Moving and deleting (`df-refactor` → `Svelte`) work as for React: imports with and without the `.svelte` extension are followed, and with SvelteKit the page's own route folder (whose `+page.svelte` renders `<Name>Page`) is offered to move or go along: `Move the SvelteKit route too: <from> → <to>? Its URL changes.`, `Delete its SvelteKit route too: <route>? Its URL stops working.` Its own files (`+page.svelte`, `+page.ts`, `+layout.svelte`…) follow; subfolders are other routes and stay.
 
 ## Integrations
 
@@ -1298,7 +1316,7 @@ The package ships `principles/df-principles.md`, instructions that apply to ever
 | ----------------------- | ---------------------------------------------------------------------------------------- |
 | `df-ps-plan-feature`    | Turns a feature request into a plan of bounded contexts and components                   |
 | `df-ps-scaffold`        | Generates components with `df-scaffold`; holds the shared rules and JSON workflow       |
-| `df-ps-react`           | Chooses, generates (`df-react`), moves and implements pages, widgets, UI-kit and hooks    |
+| `df-ps-react`           | Chooses, generates (`df-react`), moves (`df-refactor`) and implements pages, widgets, UI-kit and hooks    |
 | `df-ps-svelte`          | The same for Svelte and SvelteKit with `df-svelte`                                        |
 | `df-ps-implement`       | Fills in the generated backend code                                                      |
 | `df-ps-project-scripts` | Rules for running project scripts such as Prisma emit and migrations                      |
@@ -1414,7 +1432,7 @@ In JSON, modules have `id` (`<owner>:<Type>`, as in the [non-interactive mode](#
 | Topic             | Behavior                                                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Long menus        | A select with more than 10 choices gets a search field (`<message> (type to filter)`): typing keeps the choices whose label contains every typed word, in any case, with the headers of their groups. Checkbox lists (dependencies, integrations) are not filtered. |
-| One operation     | Each `df-scaffold` and `df-react` run performs one operation. Run it again for the next one.                                           |
+| One operation     | Each `df-scaffold`, `df-refactor`, `df-react` and `df-svelte` run performs one operation. Run it again for the next one.                                           |
 | Staging           | Files, folders, moves and deletions are staged in memory and written after the operation's last prompt.                          |
 | Overwrites        | If staged files would replace existing ones, the CLI lists them and asks `Overwrite them?` (default: No). No discards everything and prints `Cancelled: nothing was written.` |
 | Additions         | Lines added to existing barrels, error files, wiring indexes and `.gitignore` are not overwrites and are never duplicated.       |

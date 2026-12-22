@@ -129,7 +129,10 @@ export const scaffoldRequestSchema = z.discriminatedUnion('operation', [
             .describe(
                 'Exact handler module ID from --describe. Required when the context has wired queries, commands or use cases; omit it otherwise.'
             )
-    }),
+    })
+]);
+/** df-refactor operations on existing backend modules. */
+const backendRefactorOperations = [
     operation('wire-dependency', {
         ...common,
         ...owner,
@@ -153,15 +156,11 @@ export const scaffoldRequestSchema = z.discriminatedUnion('operation', [
         name: name.optional(),
         aggregate: name.optional()
     })
-]);
-/**
- * Requests of df-react and df-svelte; `router` names their page router,
- * `shared` the operation of shared hooks (models).
- */
-const frontendRequestSchema = (
-    router: string,
-    shared: 'shared-hook' | 'shared-model'
-) =>
+] as const;
+export const backendRefactorOperationNames: readonly string[] =
+    backendRefactorOperations.map((option) => option.shape.operation.value);
+/** Requests of df-react and df-svelte: new frontend modules. */
+const frontendRequestSchema = (shared: 'shared-hook' | 'shared-model') =>
     z.discriminatedUnion('operation', [
         operation('page', { ...common, name: nestedName }),
         operation('widget', {
@@ -172,7 +171,17 @@ const frontendRequestSchema = (
                 .optional()
         }),
         operation('ui-kit-component', { ...common, name }),
-        operation(shared, { ...common, name }),
+        operation(shared, { ...common, name })
+    ]);
+/**
+ * df-refactor operations on existing frontend modules; `router` names the
+ * page router, `shared` the operation of shared hooks (models).
+ */
+const frontendRefactorOperations = (
+    router: string,
+    shared: 'shared-hook' | 'shared-model'
+) =>
+    [
         operation('move-page', {
             ...common,
             module: nestedName,
@@ -204,15 +213,22 @@ const frontendRequestSchema = (
             module: nestedName,
             name: nestedName
         })
+    ] as const;
+export const reactRequestSchema = frontendRequestSchema('shared-hook');
+export const svelteRequestSchema = frontendRequestSchema('shared-model');
+/**
+ * Requests of df-refactor: backend modules, and the modules of the
+ * configured frontend (React when none is).
+ */
+export const refactorRequestSchema = (
+    framework: 'react' | 'svelte' = 'react'
+) =>
+    z.discriminatedUnion('operation', [
+        ...backendRefactorOperations,
+        ...(framework === 'svelte'
+            ? frontendRefactorOperations('SvelteKit', 'shared-model')
+            : frontendRefactorOperations('Next.js', 'shared-hook'))
     ]);
-export const reactRequestSchema = frontendRequestSchema(
-    'Next.js',
-    'shared-hook'
-);
-export const svelteRequestSchema = frontendRequestSchema(
-    'SvelteKit',
-    'shared-model'
-);
 const relativePath = z
     .string()
     .regex(/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/)
@@ -253,12 +269,17 @@ export const integrationRequestSchema = operation('add', {
 });
 export type AgentCommand =
     | 'df-scaffold'
+    | 'df-refactor'
     | 'df-react'
     | 'df-svelte'
     | 'df-integration';
-export const requestSchemaFor = (command: AgentCommand) =>
+export const requestSchemaFor = (
+    command: AgentCommand,
+    framework?: 'react' | 'svelte'
+) =>
     ({
         'df-scaffold': scaffoldRequestSchema,
+        'df-refactor': refactorRequestSchema(framework),
         'df-react': reactRequestSchema,
         'df-svelte': svelteRequestSchema,
         'df-integration': integrationRequestSchema
