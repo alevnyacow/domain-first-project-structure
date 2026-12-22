@@ -1,3 +1,10 @@
+# [9.6.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.5.0...v9.6.0) (2026-12-22)
+
+
+### Features
+
+* page names take :param path parameters, as REST endpoints do ([315ce26](https://github.com/alevnyacow/domain-first-project-structure/commit/315ce2684bac1ecde5f40930ff192f7be5239a50))
+
 # [9.5.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.4.0...v9.5.0) (2026-12-22)
 
 
