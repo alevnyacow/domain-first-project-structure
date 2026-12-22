@@ -1,3 +1,10 @@
+# [9.3.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.2.0...v9.3.0) (2026-12-22)
+
+
+### Features
+
+* df-ps-react guide for implementing shared hooks ([c52eaab](https://github.com/alevnyacow/domain-first-project-structure/commit/c52eaab7fae24e893914c85d5974eb4c55ce09c3))
+
 # [9.2.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.1.0...v9.2.0) (2026-12-22)
 
 
