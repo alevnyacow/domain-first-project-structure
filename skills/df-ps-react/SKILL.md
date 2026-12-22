@@ -68,7 +68,7 @@ Only these (`df-ps-scaffold`, rule 2, exceptions 3–4), for modules generated b
 
 ## Implementing
 
-Before filling in a generated widget of any type, read [references/implement/widget.md](references/implement/widget.md): logic first (contract, UI model, backend errors, model tests), then the look (separated, headless, monolithic) and its stories, with a worked example. A page: [references/implement/page.md](references/implement/page.md) — URL → widget props, callbacks → navigation, the route, layout.
+Before filling in a generated widget of any type, read [references/implement/widget.md](references/implement/widget.md): logic first (contract, UI model, backend errors, model tests), then the look (separated, headless, monolithic) and its stories, with a worked example. A page: [references/implement/page.md](references/implement/page.md) — URL → widget props, callbacks → navigation, the route, layout. A shared hook: [references/implement/shared-hook.md](references/implement/shared-hook.md) — what is generic enough, its contract, cleanup and server safety.
 
 - Separated UI widget: state, effects, and derived data in `hooks/use-<name>-ui-model.ts` (props → UI props); `ui/` stays presentational. Headless: the same hook; its looks are components in its own `ui/`, exported from its `index.ts`, and the page picks one with `UI` (never a look in the page, another widget or UI-kit; looks use UI-kit for their pieces).
 - Widgets never import other widgets (their component, `ui/`, `hooks/` or `types.ts`). Shared markup → UI-kit, shared logic → a shared hook, combining widgets → the page.
