@@ -1,3 +1,10 @@
+# [9.1.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.0.0...v9.1.0) (2026-12-22)
+
+
+### Features
+
+* errors are scaffolded with error() and details<>() ([3f31629](https://github.com/alevnyacow/domain-first-project-structure/commit/3f316291f36a60b53ea926f311c0aafc821f5f4f))
+
 # [9.0.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v8.13.1...v9.0.0) (2026-12-22)
 
 
