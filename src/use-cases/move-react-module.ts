@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { discardPendingChanges, type Folder } from '../file-system';
 import { confirm, input, report, select } from '../interaction';
+import { NestedName } from '../nested-name';
 import { frameworkTitles, pageRouter } from '../page-router';
 import { ProjectRoot } from '../project-root';
 import {
@@ -103,6 +104,13 @@ export const moveReactModuleUseCase = async (
     if (!moves.length && !updated.length) {
         report('Nothing to change.');
         return;
+    }
+    const parameters = (rawName: string) =>
+        new NestedName(rawName).parameters.join(', ');
+    if (kind === 'page' && parameters(module.name) !== parameters(name)) {
+        report(
+            `The path parameters change (${parameters(module.name) || 'none'} → ${parameters(name) || 'none'}): update the page props and its route yourself.`
+        );
     }
 
     report(

@@ -8,6 +8,15 @@ const nestedName = z
     .regex(
         /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$/
     );
+/** A page name: segments may be path parameters, `orders/:orderId`. */
+const pageName = z
+    .string()
+    .regex(
+        /^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|:[a-zA-Z][a-zA-Z0-9]*)(?:\/(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*|:[a-zA-Z][a-zA-Z0-9]*))*$/
+    )
+    .describe(
+        'Page name, nested by "/"; a ":param" segment is a path parameter (orders/:orderId), passed to the page as a string prop.'
+    );
 const id = z.string().min(1);
 const implementation = z.strictObject({
     type: name,
@@ -162,7 +171,7 @@ export const backendRefactorOperationNames: readonly string[] =
 /** Requests of df-react and df-svelte: new frontend modules. */
 const frontendRequestSchema = (shared: 'shared-hook' | 'shared-model') =>
     z.discriminatedUnion('operation', [
-        operation('page', { ...common, name: nestedName }),
+        operation('page', { ...common, name: pageName }),
         operation('widget', {
             ...common,
             name: nestedName,
@@ -184,8 +193,8 @@ const frontendRefactorOperations = (
     [
         operation('move-page', {
             ...common,
-            module: nestedName,
-            name: nestedName,
+            module: pageName,
+            name: pageName,
             moveRoute: z
                 .boolean()
                 .optional()
@@ -195,7 +204,7 @@ const frontendRefactorOperations = (
         }),
         operation('delete-page', {
             ...common,
-            module: nestedName,
+            module: pageName,
             deleteRoute: z
                 .boolean()
                 .optional()

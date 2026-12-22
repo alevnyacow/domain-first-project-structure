@@ -6,7 +6,7 @@ Notation: `…/svelte/` = `<rootFolder>/presentation/svelte/`. `n` = the entered
 
 ## New page
 
-`…/svelte/pages/n-page.svelte` (`NPageProps`); with SvelteKit (`frontend.svelte.framework: sveltekit`) also `src/routes/n/+page.svelte` importing `NPage` from the page file and rendering `<NPage />`, unless that route already exists. A nested name nests the route too: `admin/users` → `src/routes/admin/users/+page.svelte`.
+`…/svelte/pages/n-page.svelte` (`NPageProps`); with SvelteKit (`frontend.svelte.framework: sveltekit`) also `src/routes/n/+page.svelte` importing `NPage` from the page file and rendering `<NPage />`, unless that route already exists. A nested name nests the route too: `admin/users` → `src/routes/admin/users/+page.svelte`. A `:param` segment (letters and digits, pages only) is a path parameter, as in REST endpoints: `orders/:orderId` → `…/svelte/pages/orders/orders-_orderId_-page.svelte` (props `{ orderId: string }`) and `src/routes/orders/[orderId]/+page.svelte`, which takes `params` (`PageProps` from `./$types`) and renders `<Orders_orderId_Page orderId={params.orderId} />`. Moving a page to other parameters says to update its props and route by hand.
 
 ## New widget
 

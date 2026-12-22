@@ -484,6 +484,75 @@ export default function Page() {
     );
 });
 
+test('a :param in a page name is a dynamic route segment and a page prop', async () => {
+    const result = await executeAgentRequest('df-react', {
+        operation: 'page',
+        name: 'orders/:orderId/items/:itemId'
+    });
+    expect(result.files.created).toEqual([
+        'app/orders/[orderId]/items/[itemId]/page.tsx',
+        'src/presentation/react/pages/orders/_orderId_/items/orders-_orderId_-items-_itemId_-page.tsx'
+    ]);
+    expect(
+        read('app/orders/[orderId]/items/[itemId]/page.tsx')
+    ).toBe(`import { Orders_orderId_Items_itemId_Page } from '../../../../../src/presentation/react/pages/orders/_orderId_/items/orders-_orderId_-items-_itemId_-page'
+
+export default async function Page(props: { params: Promise<{ orderId: string; itemId: string }> }) {
+    const { orderId, itemId } = await props.params
+    return <Orders_orderId_Items_itemId_Page orderId={orderId} itemId={itemId} />
+}`);
+    expect(
+        read(
+            'src/presentation/react/pages/orders/_orderId_/items/orders-_orderId_-items-_itemId_-page.tsx'
+        )
+    ).toContain(
+        'export type Orders_orderId_Items_itemId_PageProps = { orderId: string; itemId: string }'
+    );
+
+    const moved = await executeAgentRequest('df-refactor', {
+        operation: 'move-page',
+        module: 'orders/:orderId/items/:itemId',
+        name: 'orders/:orderId/lines/:lineId'
+    });
+    expect(moved.files.created).toEqual(
+        expect.arrayContaining([
+            'app/orders/[orderId]/lines/[lineId]/page.tsx',
+            'src/presentation/react/pages/orders/_orderId_/lines/orders-_orderId_-lines-_lineId_-page.tsx'
+        ])
+    );
+    expect(moved.messages).toEqual(
+        expect.arrayContaining([
+            expect.stringContaining(
+                'The path parameters change (orderId, itemId → orderId, lineId)'
+            )
+        ])
+    );
+
+    const deleted = await executeAgentRequest('df-refactor', {
+        operation: 'delete-page',
+        module: 'orders/:orderId/lines/:lineId'
+    });
+    expect(deleted.files.deleted).toEqual(
+        expect.arrayContaining([
+            'app/orders/[orderId]/lines/[lineId]/page.tsx',
+            'src/presentation/react/pages/orders/_orderId_/lines/orders-_orderId_-lines-_lineId_-page.tsx'
+        ])
+    );
+    expect(exists('app/orders')).toBe(false);
+    expect(exists('src/presentation/react/pages/orders')).toBe(false);
+});
+
+test('path parameters are refused outside page names and in another form', async () => {
+    for (const request of [
+        { operation: 'widget', name: 'orders/:orderId' },
+        { operation: 'page', name: 'orders/:order-id' }
+    ]) {
+        await expect(
+            executeAgentRequest('df-react', request)
+        ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+});
+
 test('moving a Next.js page moves its route files; child routes stay', async () => {
     await executeAgentRequest('df-react', {
         operation: 'page',

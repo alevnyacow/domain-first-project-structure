@@ -84,6 +84,30 @@ test('SvelteKit pages get a route that renders the page component', async () => 
     );
 });
 
+test('a :param in a page name is a SvelteKit route param and a page prop', async () => {
+    const result = await executeAgentRequest('df-svelte', {
+        operation: 'page',
+        name: 'orders/:orderId'
+    });
+    expect(result.files.created).toEqual([
+        `${svelteFolder}/pages/orders/orders-_orderId_-page.svelte`,
+        'src/routes/orders/[orderId]/+page.svelte'
+    ]);
+    expect(
+        read('src/routes/orders/[orderId]/+page.svelte')
+    ).toBe(`<script lang="ts">
+    import type { PageProps } from './$types'
+    import Orders_orderId_Page from '../../../lib/presentation/svelte/pages/orders/orders-_orderId_-page.svelte'
+
+    let { params }: PageProps = $props()
+</script>
+
+<Orders_orderId_Page orderId={params.orderId} />`);
+    expect(
+        read(`${svelteFolder}/pages/orders/orders-_orderId_-page.svelte`)
+    ).toContain('export type Orders_orderId_PageProps = { orderId: string }');
+});
+
 test('moving a SvelteKit page moves its route files and renames the component', async () => {
     await executeAgentRequest('df-svelte', {
         operation: 'page',

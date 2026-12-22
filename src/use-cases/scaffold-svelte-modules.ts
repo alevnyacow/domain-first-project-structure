@@ -7,15 +7,16 @@ import { ProjectRoot } from '../project-root';
 import { routePageFile } from '../react-module-move';
 import { svelteKitRoutesFolder, usesSvelteKit } from '../sveltekit-app';
 import { UnknownFormatNaming } from '../unknown-format-naming';
+import { pageParametersType } from './scaffold-react-page';
 
 /**
  * A Svelte 5 component: the props type is exported from the module
  * script, so importers can use it as with `export type` in React.
  */
-export const svelteComponentContent = (propsType: string) =>
+export const svelteComponentContent = (propsType: string, type = '{}') =>
     `
 <script lang="ts" module>
-    export type ${propsType} = {}
+    export type ${propsType} = ${type}
 </script>
 
 <script lang="ts">
@@ -57,9 +58,27 @@ export const Default: Story = {
 const storybookFramework = () =>
     ConfigFile.Instance.data.frontend?.svelte?.storybookFramework;
 
-/** A thin SvelteKit route that renders the page component. */
-export const svelteKitRouteContent = (ClassName: string, pageImport: string) =>
-    `
+/**
+ * A thin SvelteKit route that renders the page component, passing it the
+ * path parameters from the route's `params` prop.
+ */
+export const svelteKitRouteContent = (
+    ClassName: string,
+    pageImport: string,
+    parameters: string[] = []
+) =>
+    parameters.length
+        ? `
+<script lang="ts">
+    import type { PageProps } from './$types'
+    import ${ClassName}Page from '${pageImport}'
+
+    let { params }: PageProps = $props()
+</script>
+
+<${ClassName}Page ${parameters.map((parameter) => `${parameter}={params.${parameter}}`).join(' ')} />
+`.trim()
+        : `
 <script lang="ts">
     import ${ClassName}Page from '${pageImport}'
 </script>
@@ -77,7 +96,8 @@ const relativeImport = (fromFile: string, toFile: string) => {
 
 /**
  * With SvelteKit, the page also gets its route at the same path, e.g.
- * `admin/users` → `src/routes/admin/users/+page.svelte`. An existing route
+ * `admin/users` → `src/routes/admin/users/+page.svelte`, `orders/:orderId`
+ * → `src/routes/orders/[orderId]/+page.svelte`. An existing route
  * is kept: it may hold the user's code, and the returned hint says so.
  */
 export const scaffoldSvelteKitRoute = (
@@ -88,15 +108,15 @@ export const scaffoldSvelteKitRoute = (
     const route = path.join(
         root,
         svelteKitRoutesFolder(root),
-        ...name.folders,
-        name.folderName,
+        ...name.routeSegments,
         routePageFile.svelte
     );
     const relativeRoute = path.relative(root, route).split(path.sep).join('/');
     const routeFile = new File(route);
     const content = svelteKitRouteContent(
         name.ClassName,
-        relativeImport(route, pagePath)
+        relativeImport(route, pagePath),
+        name.parameters
     );
     if (routeFile.exists) {
         return routeFile.data === content
@@ -110,16 +130,19 @@ export const scaffoldSveltePage = async (presentationSvelteFolder: Folder) => {
     const name = await input({
         key: 'name',
         message: 'Provide name (folders split by "/"):',
-        validate: NestedName.validate
+        validate: NestedName.validatePage
     });
     const nestedName = new NestedName(name);
-    const { folders, ClassName, fileName } = nestedName;
+    const { folders, ClassName, fileName, parameters } = nestedName;
 
     const pageFile = presentationSvelteFolder
         .subitem(['pages', ...folders])
         .createFile(
             `${fileName}-page.svelte`,
-            svelteComponentContent(`${ClassName}PageProps`)
+            svelteComponentContent(
+                `${ClassName}PageProps`,
+                pageParametersType(parameters)
+            )
         );
 
     if (usesSvelteKit()) {

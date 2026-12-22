@@ -8,7 +8,7 @@ Notation: `…/react/` = `<rootFolder>/presentation/react/`. `n` = the entered k
 
 ## New page
 
-`…/react/pages/n-page.tsx`; with Next.js (`frontend.react.framework: next`) also `app/n/page.tsx` (`src/app/…` when that folder exists) rendering `NPage`, unless that route already exists. A nested name nests the route too: `admin/users` → `app/admin/users/page.tsx`.
+`…/react/pages/n-page.tsx`; with Next.js (`frontend.react.framework: next`) also `app/n/page.tsx` (`src/app/…` when that folder exists) rendering `NPage`, unless that route already exists. A nested name nests the route too: `admin/users` → `app/admin/users/page.tsx`. A `:param` segment (letters and digits, pages only) is a path parameter, as in REST endpoints: `orders/:orderId` → `…/react/pages/orders/orders-_orderId_-page.tsx` (`Orders_orderId_Page`, props `{ orderId: string }`) and `app/orders/[orderId]/page.tsx`, which awaits `params` and passes `orderId` to the page. Moving a page to other parameters says to update its props and route by hand.
 
 ## New widget
 

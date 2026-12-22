@@ -311,7 +311,10 @@ export const findReactModules = (
                               file,
                               `-page${component}`
                           );
-                          const name = nestedName(folders, fileBase);
+                          // `_orderId_` on disk is `:orderId` in the name
+                          const name = new NestedName(
+                              nestedName(folders, fileBase)
+                          ).name;
                           return {
                               kind,
                               name,
@@ -366,7 +369,9 @@ export const validateMove = (
     rawName: string,
     framework: FrontendFramework = 'react'
 ) => {
-    const nameError = NestedName.validate(rawName);
+    const nameError = NestedName.validate(rawName, {
+        parameters: module.kind === 'page'
+    });
     if (nameError !== true) return nameError;
     if (
         !frontendKindLayouts(framework)[module.kind].nested &&
@@ -392,11 +397,12 @@ export type RouteMove = {
     to: string;
 };
 
-/** The route folder of a nested page name: `admin/users` → `<app>/admin/users`. */
-export const routeFolder = (appFolder: string, rawName: string) => {
-    const { folders, folderName } = new NestedName(rawName);
-    return path.join(appFolder, ...folders, folderName);
-};
+/**
+ * The route folder of a nested page name: `admin/users` →
+ * `<app>/admin/users`, `orders/:orderId` → `<app>/orders/[orderId]`.
+ */
+export const routeFolder = (appFolder: string, rawName: string) =>
+    path.join(appFolder, ...new NestedName(rawName).routeSegments);
 
 /**
  * The files of a route segment itself: `page.tsx`, `layout.tsx` and the
