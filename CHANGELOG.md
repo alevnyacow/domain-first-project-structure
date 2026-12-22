@@ -1,3 +1,18 @@
+# [9.0.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v8.13.1...v9.0.0) (2026-12-22)
+
+
+* feat!: df-refactor moves, renames and deletes modules and wires dependencies ([4fe20bc](https://github.com/alevnyacow/domain-first-project-structure/commit/4fe20bc57120623fb7595d0ed107e350376b7afd))
+
+
+### BREAKING CHANGES
+
+* df-scaffold no longer accepts wire-dependency, move and
+delete, and df-react and df-svelte no longer accept move-* and delete-*
+requests: they return INVALID_REQUEST. Their menus no longer list these
+operations. Send the same requests to df-refactor, and run
+`npx df-refactor` for the menus. Reinstall the agent skills with
+`npx df-skills` so agents use the new command.
+
 ## [8.13.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v8.13.0...v8.13.1) (2026-11-20)
 
 
