@@ -1,3 +1,10 @@
+# [9.4.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.3.0...v9.4.0) (2026-12-22)
+
+
+### Features
+
+* df-ps-react guide for implementing UI-kit components ([3831b1b](https://github.com/alevnyacow/domain-first-project-structure/commit/3831b1b846a2ffb578f377201acfc957a03b11f2))
+
 # [9.3.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.2.0...v9.3.0) (2026-12-22)
 
 
