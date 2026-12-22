@@ -56,7 +56,7 @@ const shared = ['shared-kernel'];
 test('a context error is a class named without the context', async () => {
     await run(sales, 'New error without namespace', 'out-of-stock');
     expect(read(sales, 'index.ts')).toContain(
-        "\n\nexport class OutOfStock extends SalesErrors.define('out-of-stock') {}"
+        "\n\nexport class OutOfStock extends SalesErrors.error('out-of-stock', details<{}>()) {}"
     );
 });
 
@@ -67,14 +67,14 @@ test('a context namespace and its errors put the namespace first', async () => {
     );
     await run(sales, 'New error in namespace payment', 'declined');
     expect(read(sales, 'payment.ts')).toContain(
-        "\n\nexport class PaymentDeclined extends PaymentErrors.define('declined') {}"
+        "\n\nexport class PaymentDeclined extends PaymentErrors.error('declined', details<{}>()) {}"
     );
 });
 
 test('shared errors end with SharedKernelError', async () => {
     await run(shared, 'New error without namespace', 'timeout');
     expect(read(shared, 'index.ts')).toContain(
-        "export class TimeoutSharedKernelError extends SharedKernelErrors.define('timeout') {}"
+        "export class TimeoutSharedKernelError extends SharedKernelErrors.error('timeout', details<{}>()) {}"
     );
     await run(shared, 'New namespace', 'payment');
     expect(read(shared, 'payment.ts')).toContain(
@@ -82,7 +82,7 @@ test('shared errors end with SharedKernelError', async () => {
     );
     await run(shared, 'New error in namespace payment', 'declined');
     expect(read(shared, 'payment.ts')).toContain(
-        "export class PaymentDeclinedSharedKernelError extends PaymentSharedKernelErrors.define('declined') {}"
+        "export class PaymentDeclinedSharedKernelError extends PaymentSharedKernelErrors.error('declined', details<{}>()) {}"
     );
 });
 
@@ -93,7 +93,7 @@ test('a namespace file of the older naming keeps its namespace name', async () =
     );
     await run(sales, 'New error in namespace payment', 'declined');
     expect(read(sales, 'payment.ts')).toContain(
-        "export class PaymentDeclined extends PaymentSalesErrors.define('declined') {}"
+        "export class PaymentDeclined extends PaymentSalesErrors.error('declined', details<{}>()) {}"
     );
 });
 
@@ -101,7 +101,7 @@ test('the first error without a namespace creates the root namespace', async () 
     fs.rmSync(errorsFolder(sales), { recursive: true, force: true });
     await run(sales, 'New error without namespace', 'out-of-stock');
     expect(read(sales, 'index.ts')).toBe(
-        "import { errorNamespace } from '@domain-first/errors'\n\nexport const SalesErrors = errorNamespace('sales')\n\nexport class OutOfStock extends SalesErrors.define('out-of-stock') {}"
+        "import { details, errorNamespace } from '@domain-first/errors'\n\nexport const SalesErrors = errorNamespace('sales')\n\nexport class OutOfStock extends SalesErrors.error('out-of-stock', details<{}>()) {}"
     );
 });
 
@@ -111,6 +111,29 @@ test('the root namespace goes above re-exports of earlier namespaces', async () 
     expect(read(shared, 'index.ts')).toBe("export * from './payment'");
     await run(shared, 'New error without namespace', 'timeout');
     expect(read(shared, 'index.ts')).toBe(
-        "import { errorNamespace } from '@domain-first/errors'\n\nexport const SharedKernelErrors = errorNamespace('shared-kernel')\n\nexport * from './payment'\n\nexport class TimeoutSharedKernelError extends SharedKernelErrors.define('timeout') {}"
+        "import { details, errorNamespace } from '@domain-first/errors'\n\nexport const SharedKernelErrors = errorNamespace('shared-kernel')\n\nexport * from './payment'\n\nexport class TimeoutSharedKernelError extends SharedKernelErrors.error('timeout', details<{}>()) {}"
+    );
+});
+
+test('errors import details: added to the package import once, created when missing', async () => {
+    await run(sales, 'New error without namespace', 'out-of-stock');
+    await run(sales, 'New error without namespace', 'not-found');
+    const index = read(sales, 'index.ts');
+    expect(
+        index.startsWith(
+            "import { details, errorNamespace } from '@domain-first/errors'\n"
+        )
+    ).toBe(true);
+    expect(index.match(/import /g)).toHaveLength(1);
+    expect(index).toContain(
+        "export class NotFound extends SalesErrors.error('not-found', details<{}>()) {}"
+    );
+    fs.writeFileSync(
+        path.join(errorsFolder(sales), 'legacy.ts'),
+        "import { PaymentErrors as Base } from './payment'\n\nexport const LegacyErrors = Base.subnamespace('legacy')"
+    );
+    await run(sales, 'New error in namespace legacy', 'gone');
+    expect(read(sales, 'legacy.ts')).toBe(
+        "import { details } from '@domain-first/errors'\n\nimport { PaymentErrors as Base } from './payment'\n\nexport const LegacyErrors = Base.subnamespace('legacy')\n\nexport class LegacyGone extends LegacyErrors.error('gone', details<{}>()) {}"
     );
 });

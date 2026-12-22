@@ -216,8 +216,14 @@ Run `npx df-refactor`, pick the context, choose **Delete** and pick the module. 
 Choose **Domain → Errors** to add an error to the context namespace, create a nested namespace, or add an error to it. The context namespace (`SalesErrors = errorNamespace('sales')` in `domain/errors/index.ts`) is created with the first error added without a namespace.
 
 ```ts
-export class OutOfStock extends SalesErrors.define('out-of-stock') {}
+import { details, errorNamespace } from '@domain-first/errors'
+
+export const SalesErrors = errorNamespace('sales')
+
+export class OutOfStock extends SalesErrors.error('out-of-stock', details<{}>()) {}
 ```
+
+Fill in the details type, `details<{ productId: string }>()`, and the error is thrown as `new OutOfStock({ productId })` and recognized with `OutOfStock.is(error)`, its details typed. Needs `@domain-first/errors` 4.3 or later.
 
 Names don't repeat the context: an error of the `payment` namespace in `sales` is `PaymentDeclined`. In the Shared Kernel they end with `SharedKernelError`: `TimeoutSharedKernelError`.
 

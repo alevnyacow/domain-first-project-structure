@@ -56,7 +56,7 @@
     },
     "devDependencies": {
         "@biomejs/biome": "2.4.2",
-        "@domain-first/errors": "^4.0.4",
+        "@domain-first/errors": "^4.3.0",
         "@domain-first/handlers": "^4.0.4",
         "@domain-first/handlers-rest": "^5.1.0",
         "@domain-first/types": "^5.0.8",

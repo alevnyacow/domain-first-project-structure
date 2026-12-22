@@ -504,19 +504,21 @@ With `wire`, this is the checked **Suggested** choice of `Dependencies for InMem
 
 ### Errors
 
-Requires `@domain-first/errors` in the project: the generated code imports from it. Works on `domain/errors/`.
+Requires `@domain-first/errors` 4.3 or later in the project: the generated code imports `errorNamespace` and `details` from it and declares errors with `.error()`. Works on `domain/errors/`.
 
 **Prompts**: `Action:` with these choices, then a name.
 
 | Choice                               | Prompt             | Change                                                                                                               |
 | ------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `New error without namespace`        | `Error name:`      | Adds `export class <Name><Suffix> extends <Context>Errors.define('<name>') {}` to `index.ts`. Without a namespace in `index.ts`, first puts `import { errorNamespace } from '@domain-first/errors'` and `export const <Context>Errors = errorNamespace('<context>')` at its top, above re-exports of namespaces created earlier |
-| `New error in namespace <namespace>` | `Error name:`      | Adds `export class <Namespace><Name><Suffix> extends <Namespace><Scope>Errors.define('<name>') {}` to `<namespace>.ts` |
+| `New error without namespace`        | `Error name:`      | Adds `export class <Name><Suffix> extends <Context>Errors.error('<name>', details<{}>()) {}` to `index.ts`. Without a namespace in `index.ts`, first puts `import { errorNamespace } from '@domain-first/errors'` and `export const <Context>Errors = errorNamespace('<context>')` at its top, above re-exports of namespaces created earlier |
+| `New error in namespace <namespace>` | `Error name:`      | Adds `export class <Namespace><Name><Suffix> extends <Namespace><Scope>Errors.error('<name>', details<{}>()) {}` to `<namespace>.ts` |
 | `New namespace`                      | `Namespace name:`  | Creates `<namespace>.ts` with `<Namespace><Scope>Errors = errorNamespace('<context>').subnamespace('<namespace>')` and adds `export * from './<namespace>'` to `index.ts` |
 
 Names don't repeat the context: inside a bounded context `<Suffix>` and `<Scope>` are empty (`OutOfStock`, `PaymentDeclined`, `PaymentErrors`). In the Shared Kernel `<Suffix>` is `SharedKernelError` and `<Scope>` is `SharedKernel` (`TimeoutSharedKernelError`, `PaymentDeclinedSharedKernelError`, `PaymentSharedKernelErrors`). `<Context>` is the class form of the context name, the segments of a nested one joined (`commerce/orders` → `CommerceOrders`), and `'<context>'` the name as is (`'commerce/orders'`): `SharedKernel` and `'shared-kernel'` in the Shared Kernel. The namespace name comes first in errors of a namespace.
 
 An error extends the namespace of the file it is added to, as that file exports it (`export const X = errorNamespace(...)`), so namespace files of other names keep working. One choice is listed per `.ts` file in `domain/errors/` other than `index.ts`. Lines are added only if missing, and an existing namespace file is never replaced.
+
+`details<{}>()` is where the details type goes: `details<{ productId: string }>()` makes them required in `new OutOfStock({ productId })` and typed after `OutOfStock.is(error)`; with `{}` the constructor takes none. The code is typed as its literal (`'sales.out-of-stock'`), so a union of errors narrows by `switch (error.code)`. Static metadata goes in a third argument: `.error('declined', details<{ orderId: string }>(), { metadata: { status: 402 } })`. `details` joins the file's import of `@domain-first/errors` when the first error is added (`import { details, errorNamespace } from '@domain-first/errors'`), or gets its own import when the file has none. Errors declared earlier with `.define()` keep working.
 
 ### New Service
 

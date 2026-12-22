@@ -55,8 +55,41 @@ const rootNamespace = (indexFile: File, namespace: string, code: string) => {
     return namespace;
 };
 
+/**
+ * `details<{}>()` marks where the details type goes: callers fill it in,
+ * e.g. `details<{ productId: string }>()`.
+ */
 const errorClass = (className: string, namespace: string, code: string) =>
-    `export class ${className} extends ${namespace}.define('${code}') {}`;
+    `export class ${className} extends ${namespace}.error('${code}', details<{}>()) {}`;
+
+const packageImport =
+    /import\s*\{([^}]*)\}\s*from\s*(['"])@domain-first\/errors\2/;
+
+/**
+ * Errors use `details` from the package: it joins the file's import of
+ * `@domain-first/errors`, or a new one when the file has none.
+ */
+const importDetails = (file: File) => {
+    const content = file.data;
+    const existing = packageImport.exec(content);
+    if (!existing) {
+        file.update(
+            `import { details } from '@domain-first/errors'\n\n${content.trim()}`
+        );
+        return;
+    }
+    const names = existing[1]
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => !!name);
+    if (names.includes('details')) return;
+    file.update(
+        content.replace(
+            existing[0],
+            `import { ${['details', ...names].join(', ')} } from '@domain-first/errors'`
+        )
+    );
+};
 
 export const scaffoldNewErrorUseCase = async (boundedContextFolder: Folder) => {
     const currentErrorFolder = boundedContextFolder.subitem([
@@ -106,6 +139,7 @@ export const scaffoldNewErrorUseCase = async (boundedContextFolder: Folder) => {
             ),
             '\n\n'
         );
+        importDetails(indexFile);
         return;
     }
 
@@ -162,4 +196,5 @@ export const ${names.namespace(ClassName)} = errorNamespace('${contextName}').su
         ),
         '\n\n'
     );
+    importDetails(namespaceFile);
 };
