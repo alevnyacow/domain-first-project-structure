@@ -1,3 +1,10 @@
+# [9.5.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.4.0...v9.5.0) (2026-12-22)
+
+
+### Features
+
+* df-lint keeps the data layer in widget logic and pages off widget ([0880312](https://github.com/alevnyacow/domain-first-project-structure/commit/088031224e4484898f67cf89d5ce6675a8e945a8))
+
 # [9.4.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.3.0...v9.4.0) (2026-12-22)
 
 
