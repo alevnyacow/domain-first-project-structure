@@ -280,6 +280,13 @@ const importViolations = (
             folder,
             uiKit: path.join(folder, 'ui-kit'),
             widgets: path.join(folder, 'widgets'),
+            pages: path.join(folder, 'pages'),
+            // Generated API hooks; the typed client is in presentation/data-layer
+            dataLayer: path.join(folder, 'data-layer'),
+            // A widget's logic next to its ui/; Svelte keeps it in the widget file
+            widgetLogic: framework === 'react' ? 'hooks' : undefined,
+            sharedLogicName:
+                framework === 'svelte' ? 'a shared model' : 'a shared hook',
             // Shared hooks; Svelte has shared models instead
             hooks: path.join(folder, ...frontendLogicNaming[framework].shared),
             hooksLabel:
@@ -298,6 +305,7 @@ const importViolations = (
         'services',
         'in-memory-db-infrastructure-service.ts'
     );
+    const sharedDataLayer = path.join(root, 'presentation', 'data-layer');
     const aliases = readAliases(projectRoot);
     const violations: Violation[] = [];
 
@@ -475,6 +483,62 @@ const importViolations = (
 
             const ownWidget = widgetOf(file);
             const targetWidget = widgetOf(target);
+            const inWidgetUI =
+                ownWidget !== undefined &&
+                inside(ownWidget, file)?.[0] === 'ui';
+
+            if (
+                frontend &&
+                (inside(frontend.dataLayer, target) ||
+                    inside(sharedDataLayer, target))
+            ) {
+                const importer = inside(frontend.uiKit, file)
+                    ? 'UI-kit'
+                    : inside(frontend.hooks, file)
+                      ? frontend.sharedLogicName
+                      : inside(frontend.pages, file)
+                        ? 'a page'
+                        : inWidgetUI
+                          ? "a widget's ui/"
+                          : undefined;
+                if (importer) {
+                    report(
+                        frontend.check,
+                        `[${frontend.label}] ${importer} imports the data layer (the API client and its hooks belong to widget logic):`,
+                        imported
+                    );
+                }
+            }
+
+            if (
+                frontend?.widgetLogic &&
+                inWidgetUI &&
+                ownWidget &&
+                inside(ownWidget, target)?.[0] === frontend.widgetLogic
+            ) {
+                report(
+                    frontend.check,
+                    `[${frontend.label}/widgets] a widget's ui/ imports its ${frontend.widgetLogic}/ (the UI gets everything through props):`,
+                    imported
+                );
+            }
+
+            if (
+                frontend &&
+                inside(frontend.pages, file) &&
+                targetWidget &&
+                target !== targetWidget &&
+                !/^index(\.(c|m)?[jt]sx?)?$/.test(
+                    path.relative(targetWidget, target)
+                )
+            ) {
+                report(
+                    frontend.check,
+                    `[${frontend.label}/pages] a page imports a widget's internals rather than its index.ts:`,
+                    imported
+                );
+            }
+
             if (
                 frontend &&
                 ownWidget &&

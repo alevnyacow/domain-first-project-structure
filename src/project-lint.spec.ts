@@ -286,6 +286,68 @@ import { D } from '../../../../bounded-contexts/sales/presentation/rest/d'`
         ]);
     });
 
+    test('keeps the data layer, widget hooks and widget internals where they belong', () => {
+        const react = 'src/presentation/react';
+        const api =
+            "import { useOrdersQuery } from '../data-layer/orval/orders/orders'";
+        expect(
+            lint({
+                [`${react}/ui-kit/button/button.tsx`]: `import type { Order } from '../../data-layer/orval/orders/orders'
+import { useMediaQuery } from '../../hooks/use-media-query'`,
+                [`${react}/hooks/use-x.ts`]: `${api}
+import type { ApiError } from '../../data-layer/api-client/mutator'`,
+                [`${react}/pages/orders-page.tsx`]: `${api}
+import { OrdersWidget } from '../widgets/orders'
+import { OrdersWidget as Same } from '../widgets/orders/index'
+import { OrdersTableUI } from '../widgets/orders/ui/orders-table-ui'
+import type { OrdersWidgetProps } from '../widgets/orders/types'
+import { Button } from '../ui-kit/button'`,
+                [`${react}/widgets/orders/orders-widget.tsx`]:
+                    "import { useOrdersUIModel } from './hooks/use-orders-ui-model'",
+                [`${react}/widgets/orders/hooks/use-orders-ui-model.ts`]:
+                    "import { useOrdersQuery } from '../../../data-layer/orval/orders/orders'",
+                [`${react}/widgets/orders/ui/orders-widget-ui.tsx`]: `import type { OrdersWidgetUIProps } from '../types'
+import { useOrdersUIModel } from '../hooks/use-orders-ui-model'
+import { useOrdersQuery } from '../../../data-layer/orval/orders/orders'
+import { useMediaQuery } from '../../../hooks/use-media-query'
+import { Button } from '../../../ui-kit/button'`
+            }).map((x) => `${x.file}:${x.line}`)
+        ).toEqual([
+            `${react}/hooks/use-x.ts:1`,
+            `${react}/hooks/use-x.ts:2`,
+            `${react}/pages/orders-page.tsx:1`,
+            `${react}/pages/orders-page.tsx:4`,
+            `${react}/pages/orders-page.tsx:5`,
+            `${react}/ui-kit/button/button.tsx:1`,
+            `${react}/widgets/orders/ui/orders-widget-ui.tsx:2`,
+            `${react}/widgets/orders/ui/orders-widget-ui.tsx:3`
+        ]);
+    });
+
+    test('applies the data layer and page rules to Svelte', () => {
+        const svelte = 'src/presentation/svelte';
+        expect(
+            lint({
+                [`${svelte}/shared/model/create-x.svelte.ts`]:
+                    "import { createOrdersQuery } from '../../data-layer/orval/orders/orders'",
+                [`${svelte}/pages/orders-page.svelte`]: `<script lang="ts">
+    import { OrdersWidget } from '../widgets/orders'
+    import OrdersWidgetUI from '../widgets/orders/ui/orders-widget-ui.svelte'
+</script>`,
+                [`${svelte}/widgets/orders/orders-widget.svelte`]: `<script lang="ts">
+    import { createOrdersQuery } from '../../data-layer/orval/orders/orders'
+</script>`,
+                [`${svelte}/widgets/orders/ui/orders-widget-ui.svelte`]: `<script lang="ts">
+    import { createOrdersQuery } from '../../../data-layer/orval/orders/orders'
+</script>`
+            }).map((x) => `${x.file}:${x.line}`)
+        ).toEqual([
+            `${svelte}/pages/orders-page.svelte:3`,
+            `${svelte}/shared/model/create-x.svelte.ts:1`,
+            `${svelte}/widgets/orders/ui/orders-widget-ui.svelte:2`
+        ]);
+    });
+
     test('reports wired dependencies the dependency rules forbid', () => {
         expect(
             lint({
