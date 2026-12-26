@@ -570,9 +570,14 @@ Bounded contexts only. **Prompts**: `Name:`.
 
 | Path                                               | Condition  | Content                                                                         |
 | -------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
-| `application/use-cases/<name>-use-case.ts`         | Always     | `class <Name>UseCase`; with `handlers`, static schemas and `handle = defineHandler(...)` |
-| `application/use-cases/<name>-use-case.spec.ts`    | With tests | Wiring or construction test                                                     |
+| `application/use-cases/<name>/<name>-use-case.ts`  | Always     | `class <Name>UseCase`; with `handlers`, static schemas and `handle = defineHandler(...)` |
+| `application/use-cases/<name>/<name>-use-case.spec.ts` | With tests | Wiring or construction test                                                 |
+| `application/use-cases/<name>/index.ts`            | Always     | Re-exports the use case                                                         |
 | `wiring/use-cases/wire-<name>-use-case.ts`         | With `wire` | `wire<Name>UseCase`                                                            |
+
+Everything in the folder belongs to the use case: its files may import each other, and `df-refactor` moves and deletes the folder whole. Generated files import `<name>-use-case` itself rather than the folder; so must adapters of other contexts, for which barrels are private.
+
+Up to 9.x use cases lay right in `application/use-cases/`. In a context that has such ones, this generator and `df-refactor`'s `Move or rename` and `Delete` stop with `UPGRADE_REQUIRED` until [`df-upgrade`](#df-upgrade) moves them.
 
 ### New Command and New Query
 
@@ -795,7 +800,7 @@ These lists govern dependencies inside a context and on the Shared Kernel. Direc
 
 | Consumer in context A | Allowed target in context B |
 | --- | --- |
-| `infrastructure/application-adapters/cross-context/…` | `application/queries/*-query.ts`, `application/commands/*-command.ts`, `application/use-cases/*-use-case.ts` |
+| `infrastructure/application-adapters/cross-context/…` | `application/queries/*-query.ts`, `application/commands/*-command.ts`, `application/use-cases/*/*-use-case.ts` |
 | `wiring/application-ports/…` | `wiring/queries/wire-*-query.ts`, `wiring/commands/wire-*-command.ts`, `wiring/use-cases/wire-*-use-case.ts` |
 
 Only application port adapters labelled exactly `cross-context` can import neighboring handlers. Their matching wiring may import neighboring factories and inject them only into those adapters, including in mixed environment-branched wires. Query/command implementations cannot import neighboring contexts, even with a `cross-context` folder name. The consuming port owns its methods, models and errors; the adapter maps the interaction. Test adapters can remain independent. Foreign barrels, specs, domain models, errors, repositories, ports, services and concrete infrastructure stay private. Shared Kernel ports cannot use this adapter type. `backend.rules.dependencies` changes local/Shared Kernel dependencies; it does not widen this boundary rule.
@@ -868,7 +873,7 @@ Prints `No wired modules here yet.` when there are no modules, and `No dependenc
 | Aggregate              | Its folder (root, repository contract, barrel, entities and value objects inside, specs), repository implementations, wire, [integration specs](#integration-tests) |
 | Entity, value object   | The file and its spec                                                                           |
 | Service                | The file, its spec, wire and [integration spec](#integration-tests)                             |
-| Use case               | The file, its spec and wire                                                                     |
+| Use case               | Its folder (the file, spec, `index.ts` and other files inside) and wire                         |
 | Query, command, port   | The contract, its spec, every implementation, the wire and [integration specs](#integration-tests) |
 
 Every import of the module in the project follows it, relative paths and tsconfig aliases. With a new name, the names derived from it change in the module and in every file that imports it, directly or through a barrel: the class (`OrderRepository`), its implementations (`PrismaOrderRepository`), its wire (`wireOrderRepository`), the factory names integration specs import (`wirePrismaOrderRepository`) and constructor parameters of dependents (`orderRepository`). Inside the module, the variable form and the `describe` label of specs change too. Renaming an aggregate renames its [in-memory DB](#in-memory-db) section: `orders = this.section<Order>('ORDERS')` and accesses like `inMemoryDbInfrastructureService.orders`. An entity or value object leaving its aggregate is no longer re-exported by it, and files importing it from the aggregate's barrel import it from its new file; joining an aggregate adds the re-export.
@@ -897,7 +902,7 @@ In JSON mode: `{ "operation": "move", "context": "sales", "module": "endpoint:or
 2. When other files still import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes. Uses through an aggregate's barrel count when the import names the entity or value object.
 3. Otherwise it lists the files to delete and to update, and asks `Delete?` (default: No).
 
-Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a service or use case with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
+Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a use case with its whole folder and wire; a service with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
 
 A REST endpoint is deleted with its spec and wire, and its re-exports are cleaned up. After the last endpoint of the project, `<rootFolder>/presentation/rest/wires.ts` stays as an empty module, so `restHandlers` is an empty list. The handler the endpoint exposed stays: delete it separately, after the endpoint.
 
@@ -1390,7 +1395,7 @@ npx df-upgrade [--dry-run] [--yes]
 
 - Runs in the [project root](#project-root) and needs the configuration file; invalid JSON exits with 1.
 - Each upgrade step detects from the project's shape whether it applies, so the command needs no recorded version and can run any number of times. With nothing to do it prints `Everything is up to date.`
-- Steps are `required` (other commands refuse to run without them), `optional` (changes to generated code the user may have edited; each asks `Apply this optional step?`) or `manual` (printed under `Do it yourself:`).
+- Steps are `required` (other commands, or those the change concerns, refuse to run without them), `optional` (changes to generated code the user may have edited; each asks `Apply this optional step?`) or `manual` (printed under `Do it yourself:`).
 - It prints the plan of every applicable step, asks `Apply?` (default: Yes) and writes all changes together. No discards everything and prints `Cancelled: nothing was written.`
 - After a change it reminds to update the agent skills with `npx df-skills`.
 
@@ -1413,6 +1418,12 @@ Runtime routes and types don't change; only files move.
 | Update the OpenAPI extractor by hand | manual | An extractor changed by hand, when context-root endpoints exist |
 | Let the OpenAPI extractor find endpoints of nested bounded contexts | optional | When the project has a [nested context](#new-bounded-context), the lookup of 8.6 to 8.9 in `scripts/extract-open-api-data-from-endpoint.ts`, which took the first folder of a route for the context, is replaced by the current one, which finds the context by the start of the route |
 | Let `withId` of the in-memory DB find `[id, item]` | optional | In `<rootFolder>/shared-kernel/infrastructure/services/in-memory-db-infrastructure-service.ts`, the `withId` of 8.9.0 and earlier, which compared the items' own `id` and missed items saved as an `[id, item]` tuple, now looks up the id saved with the item, like `save` and `deleteById`. Its unused `hasId` helper is removed. A `withId` changed by hand is left as it is |
+
+**Steps from 9.x**
+
+| Step | Kind | Change |
+| --- | --- | --- |
+| Move every use case to its own folder | required | In every context, `application/use-cases/<name>-use-case.ts`, its spec and other `<name>-use-case.*` files move to `application/use-cases/<name>/`, which gets an `index.ts`. Imports of and in the moved files are rewritten in the whole project, tsconfig aliases included. Other files in `use-cases/` stay. A use case already in its folder gets the missing `index.ts`. An existing target file stops the upgrade |
 
 **Steps from 8.11 and 8.12 (Svelte)**
 

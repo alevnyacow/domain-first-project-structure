@@ -200,6 +200,13 @@ const baseName = (file: string) => path.basename(file).replace(/\.[^.]+$/, '');
 const isOwnContract = (file: string, target: string) =>
     baseName(file).endsWith(`-${baseName(target)}`);
 
+/** Files of one use case folder are one module. */
+const inSameUseCase = (from: string[], to: string[]) =>
+    from[1] === 'use-cases' &&
+    to[1] === 'use-cases' &&
+    from.length > 3 &&
+    from[2] === to[2];
+
 /**
  * A file under `infrastructure/helpers/`: the first folder is its
  * implementation, `helpers/prisma/mappers/prisma-order.ts`. A file right
@@ -579,7 +586,8 @@ const importViolations = (
             if (fromKind && toKind) {
                 if (
                     !rules[fromKind].has(toKind) &&
-                    !(fromKind === toKind && isOwnContract(file, target))
+                    !(fromKind === toKind && isOwnContract(file, target)) &&
+                    !inSameUseCase(from.segments, to.segments)
                 ) {
                     report(
                         'dependencies',

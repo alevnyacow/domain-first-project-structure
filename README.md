@@ -355,9 +355,13 @@ npx df-upgrade --dry-run   # review the plan
 npx df-upgrade
 ```
 
-It finds what the project needs, shows every change and applies them together after one confirmation; `--yes` skips the question. Until then, the other commands, `df-lint` included, stop with `run npx df-upgrade`. Running it again prints `Everything is up to date.`
+It finds what the project needs, shows every change and applies them together after one confirmation; `--yes` skips the question. Until then, the other commands, `df-lint` included, refuse a config of an earlier major version, and generating a use case and moving or deleting modules stop in contexts whose use cases are still in the 9.x layout. Running it again prints `Everything is up to date.`
 
-From 7.x it splits the config into `project`, `backend` and `frontend`, records `frontend.react.framework` explicitly (`next` when `next` is in `package.json`, otherwise `react`), and moves `defaultPersistenceLayerImplementation` to the first saved primary type of repositories, commands and queries. Then update the agent skills with `npx df-skills`.
+From 7.x it splits the config into `project`, `backend` and `frontend`, records `frontend.react.framework` explicitly (`next` when `next` is in `package.json`, otherwise `react`), and moves `defaultPersistenceLayerImplementation` to the first saved primary type of repositories, commands and queries.
+
+From 9.x it moves every use case into its own folder, `application/use-cases/create-reminder/` with the use case, its spec and an `index.ts`, and rewrites the imports of it across the project.
+
+Then update the agent skills with `npx df-skills`.
 
 ### How to teach your coding agent
 

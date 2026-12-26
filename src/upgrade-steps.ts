@@ -22,6 +22,7 @@ import {
     svelteToUIPropsManualStep,
     svelteToUIPropsStep
 } from './upgrade-svelte';
+import { useCaseFoldersStep } from './upgrade-use-cases';
 
 type Draft = Record<string, unknown>;
 
@@ -32,7 +33,8 @@ type Draft = Record<string, unknown>;
 export type UpgradeContext = { config: Draft };
 
 /**
- * - `required`: other commands refuse to run until it is applied.
+ * - `required`: other commands, or the ones the change concerns, refuse to
+ *   run until it is applied.
  * - `optional`: changes generated code the user may have edited; asked one by one.
  *   Staged file changes are written with the config.
  * - `manual`: a note about what the user does themselves; changes nothing.
@@ -201,6 +203,7 @@ export const upgradeSteps: UpgradeStep[] = [
     openapiExtractorRootStep,
     openapiExtractorNestedStep,
     openapiExtractorManualStep,
+    useCaseFoldersStep,
     inMemoryDbWithIdStep,
     svelteSwaggerPageStep,
     svelteSwaggerPackagesStep,

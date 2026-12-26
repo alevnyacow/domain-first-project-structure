@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { File } from './file-system';
+import { File, stagedFiles } from './file-system';
 import { stripJsonComments } from './tsconfig';
 
 const ignoredFolders = new Set([
@@ -77,7 +77,8 @@ const importPaths = (file: string) => {
 };
 
 /**
- * Code files of the project and how their import specifiers resolve:
+ * Code files of the project, with the changes staged so far, and how
+ * their import specifiers resolve:
  * relative paths and wildcard tsconfig aliases. Package imports resolve
  * to nothing.
  */
@@ -115,10 +116,24 @@ export const projectImports = (projectRoot: string) => {
         const relative = toPosix(path.relative(path.dirname(fromFile), toPath));
         return relative.startsWith('.') ? relative : `./${relative}`;
     };
+    const { contents, removed } = stagedFiles();
     const codeFiles = new Map(
-        walk(projectRoot)
+        [
+            ...new Set([
+                ...walk(projectRoot).filter((file) => !removed.has(file)),
+                ...[...contents.keys()].filter((file) =>
+                    file.startsWith(`${projectRoot}${path.sep}`)
+                )
+            ])
+        ]
             .filter((file) => codeExtension.test(file))
-            .map((file) => [file, fs.readFileSync(file, 'utf8')] as const)
+            .map(
+                (file) =>
+                    [
+                        file,
+                        contents.get(file) ?? fs.readFileSync(file, 'utf8')
+                    ] as const
+            )
     );
     /** Resolved paths (without extension, or folders) a file imports. */
     const importsOf = (file: string) =>

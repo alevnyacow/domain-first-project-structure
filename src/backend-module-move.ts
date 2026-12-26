@@ -17,6 +17,7 @@ import {
     walk
 } from './module-move';
 import { UnknownFormatNaming } from './unknown-format-naming';
+import { folderOfUseCase } from './use-case-layout';
 
 export type BackendUnitKind =
     | 'aggregate'
@@ -53,6 +54,8 @@ type KindLayout = {
     core: (ClassName: string) => string;
     /** Files of the unit relative to its owner, in a fixed order. */
     files: (place: UnitPlace, labels: string[]) => string[];
+    /** A folder of its own: everything in it belongs to the unit. */
+    folder?: (name: string) => string;
     /** Implementation folders: classes `<Label><Core>` live there. */
     implementations?: string;
     wired: boolean;
@@ -136,6 +139,7 @@ export const kindLayouts: Record<BackendUnitKind, KindLayout> = {
             ),
             `wiring/repositories/wire-${name}-repository.ts`
         ],
+        folder: (name) => `domain/aggregates/${name}`,
         implementations: 'infrastructure/repositories',
         wired: true,
         sharedKernel: false
@@ -150,10 +154,12 @@ export const kindLayouts: Record<BackendUnitKind, KindLayout> = {
         title: 'Use cases',
         core: (ClassName) => `${ClassName}UseCase`,
         files: ({ name }) => [
-            `application/use-cases/${name}-use-case.ts`,
-            `application/use-cases/${name}-use-case.spec.ts`,
+            `${folderOfUseCase(name)}/${name}-use-case.ts`,
+            `${folderOfUseCase(name)}/${name}-use-case.spec.ts`,
+            `${folderOfUseCase(name)}/index.ts`,
             `wiring/use-cases/wire-${name}-use-case.ts`
         ],
+        folder: folderOfUseCase,
         wired: true,
         sharedKernel: false
     },
@@ -332,7 +338,17 @@ export const findBackendUnits = (ownerPath: string): BackendUnit[] => {
         ...at('application/ports', '.ts', 'port'),
         ...at('application/queries', '-query.ts', 'query'),
         ...at('application/commands', '-command.ts', 'command'),
-        ...at('application/use-cases', '-use-case.ts', 'use-case'),
+        ...subfolders(path.join(ownerPath, 'application/use-cases'))
+            .filter((name) =>
+                fs.existsSync(
+                    path.join(
+                        ownerPath,
+                        folderOfUseCase(name),
+                        `${name}-use-case.ts`
+                    )
+                )
+            )
+            .map((name) => unit('use-case', name)),
         ...at(
             'application/services',
             '-application-service.ts',
@@ -356,9 +372,9 @@ export const kebabName = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const lowerFirst = (value: string) => value[0].toLowerCase() + value.slice(1);
 
 /**
- * Old path → new path of every existing file of the unit. Files inside an
- * aggregate folder that don't carry its name (entities, value objects)
- * keep their paths relative to it.
+ * Old path → new path of every existing file of the unit. Files inside its
+ * folder that don't carry its name (an aggregate's entities and value
+ * objects) keep their paths relative to it.
  */
 const unitMoves = (unit: BackendUnit, target: UnitPlace) => {
     const layout = kindLayouts[unit.kind];
@@ -382,21 +398,14 @@ const unitMoves = (unit: BackendUnit, target: UnitPlace) => {
             moves.set(oldSpec, newSpec);
         }
     }
-    if (unit.kind === 'aggregate') {
-        const oldFolder = path.join(
-            unit.ownerPath,
-            'domain/aggregates',
-            unit.name
-        );
+    if (layout.folder) {
+        const oldFolder = path.join(unit.ownerPath, layout.folder(unit.name));
         const newFolder = path.join(
             target.ownerPath,
-            'domain/aggregates',
-            target.name
+            layout.folder(target.name)
         );
         const own = new Set(
-            aggregateOwnFiles(unit.name).map((file) =>
-                path.join(oldFolder, file)
-            )
+            from.map((file) => path.join(unit.ownerPath, file))
         );
         for (const file of walk(oldFolder)) {
             if (!own.has(file)) {
@@ -516,19 +525,14 @@ export const moveBackendUnit = (
             to.replace(codeExtension, '')
         ])
     );
-    const folders: [string, string][] =
-        unit.kind === 'aggregate'
-            ? [
-                  [
-                      path.join(unit.ownerPath, 'domain/aggregates', unit.name),
-                      path.join(
-                          target.ownerPath,
-                          'domain/aggregates',
-                          target.name
-                      )
-                  ]
+    const folders: [string, string][] = layout.folder
+        ? [
+              [
+                  path.join(unit.ownerPath, layout.folder(unit.name)),
+                  path.join(target.ownerPath, layout.folder(target.name))
               ]
-            : [];
+          ]
+        : [];
     const movedPath = (candidate: string) => {
         const extension = candidate.match(codeExtension)?.[0];
         if (extension) return moves.get(candidate);
@@ -811,18 +815,16 @@ export const deleteBackendUnit = (
     const files = [...unitMoves(unit, unit).keys()];
     const fileSet = new Set(files);
     const stems = new Set(files.map((file) => file.replace(codeExtension, '')));
-    const aggregateFolder =
-        unit.kind === 'aggregate'
-            ? path.join(unit.ownerPath, 'domain/aggregates', unit.name)
-            : undefined;
+    const ownFolder = kindLayouts[unit.kind].folder?.(unit.name);
+    const unitFolder = ownFolder && path.join(unit.ownerPath, ownFolder);
     const parentAggregate = unit.aggregate
         ? path.join(unit.ownerPath, 'domain/aggregates', unit.aggregate)
         : undefined;
     const isUnit = (resolved: string) =>
         stems.has(resolved) ||
-        (!!aggregateFolder &&
-            (resolved === aggregateFolder ||
-                resolved.startsWith(`${aggregateFolder}${path.sep}`)));
+        (!!unitFolder &&
+            (resolved === unitFolder ||
+                resolved.startsWith(`${unitFolder}${path.sep}`)));
     const isParentBarrel = (resolved: string) =>
         !!parentAggregate &&
         (resolved === parentAggregate ||

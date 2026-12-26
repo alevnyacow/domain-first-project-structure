@@ -1058,7 +1058,7 @@ test('a module still in use is not deleted, and the uses are listed', async () =
     expect(error).toMatchObject({ code: 'DELETE_NOT_ALLOWED' });
     expect(error.details.usedBy.map(([file]: string[]) => file)).toEqual(
         expect.arrayContaining([
-            'src/bounded-contexts/sales/application/use-cases/place-order-use-case.ts',
+            'src/bounded-contexts/sales/application/use-cases/place-order/place-order-use-case.ts',
             'src/bounded-contexts/sales/wiring/use-cases/wire-place-order-use-case.ts'
         ])
     );
@@ -1499,7 +1499,7 @@ test('only modules without infrastructure get unit specs', async () => {
     const sales = 'src/bounded-contexts/sales';
     expect(specs.sort()).toEqual([
         `${sales}/application/services/checkout-application-service.spec.ts`,
-        `${sales}/application/use-cases/place-order-use-case.spec.ts`,
+        `${sales}/application/use-cases/place-order/place-order-use-case.spec.ts`,
         `${sales}/domain/aggregates/order/order.aggregate-root.spec.ts`,
         `${sales}/domain/services/pricing-domain-service.spec.ts`,
         `${sales}/domain/value-objects/money.value-object.spec.ts`,

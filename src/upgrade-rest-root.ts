@@ -28,7 +28,7 @@ const rootFolderOf = ({ config }: UpgradeContext) => {
     return typeof rootFolder === 'string' ? rootFolder : undefined;
 };
 
-const contextFolders = (context: UpgradeContext) => {
+export const contextFolders = (context: UpgradeContext) => {
     const rootFolder = rootFolderOf(context);
     if (!rootFolder) return [];
     const contexts = path.join(
@@ -44,7 +44,7 @@ const contextFolders = (context: UpgradeContext) => {
 const legacyContexts = (context: UpgradeContext) =>
     contextFolders(context).filter(hasLegacyRootEndpoints);
 
-const relative = (file: string) =>
+export const relative = (file: string) =>
     toPosix(path.relative(new ProjectRoot().path, file));
 
 const intoRoot = (folder: string, file: string) =>

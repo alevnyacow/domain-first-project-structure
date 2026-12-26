@@ -51,7 +51,10 @@ export const pendingChanges = () => ({
         .sort(),
     deleted: [
         ...new Set([
-            ...pendingDeletions.keys(),
+            // A staged file deleted by a later change was never on disk
+            ...[...pendingDeletions.keys()].filter((file) =>
+                fs.existsSync(file)
+            ),
             ...[...pendingMoves.values()].map((move) => move.sourcePath)
         ])
     ].sort(),
@@ -81,6 +84,17 @@ export const withoutOverwrites = <T>(generate: () => T): T => {
     }
     return result;
 };
+
+/** Staged contents and removed files, for scans of the project after them. */
+export const stagedFiles = () => ({
+    contents: new Map(
+        [...pendingFiles].map(([file, { content }]) => [file, content])
+    ),
+    removed: new Set([
+        ...pendingDeletions.keys(),
+        ...[...pendingMoves.values()].map((move) => move.sourcePath)
+    ])
+});
 
 export const discardPendingChanges = () => {
     pendingFolders.clear();

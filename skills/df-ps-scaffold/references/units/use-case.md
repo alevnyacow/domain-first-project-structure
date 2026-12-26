@@ -6,8 +6,11 @@ When: one business action a user or system triggers that doesn't fit into a sing
 
 Prompts: name → {wire} `Dependencies:` (`../generators.md`; use cases never see use cases by default).
 
-- `<C>/application/use-cases/n-use-case.ts`: {handlers} schemas + `handle = defineHandler(...)`, else an empty class; spec
+- `<C>/application/use-cases/n/n-use-case.ts`: {handlers} schemas + `handle = defineHandler(...)`, else an empty class; spec next to it
+- `<C>/application/use-cases/n/index.ts`: re-exports the use case
 - {wire} `<C>/wiring/use-cases/wire-n-use-case.ts`
+
+`UPGRADE_REQUIRED` means the context keeps use cases of 9.x right in `use-cases/`: ask the project owner to run `npx df-upgrade`; don't move them by hand.
 
 Generate its dependencies (repositories, ports, commands, queries, application services) first, so `Dependencies:` lists them.
 

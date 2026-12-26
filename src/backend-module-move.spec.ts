@@ -33,10 +33,10 @@ const generated: Record<string, string> = {
         "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type OrderSummaryQuery } from './order-summary-query'\nimport { wireOrderSummaryQuery } from '../../wiring/queries/wire-order-summary-query'\n\nlet orderSummaryQuery: OrderSummaryQuery\n\nbeforeEach(() => {\n    orderSummaryQuery = wireOrderSummaryQuery()\n})\n\ndescribe('order summary query', () => {\n    test('can be wired', () => {\n        expect(orderSummaryQuery).toBeDefined()\n    })\n})",
     'bounded-contexts/sales/application/queries/order-summary-query.ts':
         "import type { Handler } from '@domain-first/handlers'\n\nexport abstract class OrderSummaryQuery {\n    static inputSchema = {}\n    static outputSchema = {}\n\n    abstract handle: Handler<typeof OrderSummaryQuery.inputSchema, typeof OrderSummaryQuery.outputSchema>\n}",
-    'bounded-contexts/sales/application/use-cases/place-order-use-case.spec.ts':
-        "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type PlaceOrderUseCase } from './place-order-use-case'\nimport { wirePlaceOrderUseCase } from '../../wiring/use-cases/wire-place-order-use-case'\n\nlet placeOrderUseCase: PlaceOrderUseCase\n\nbeforeEach(() => {\n    placeOrderUseCase = wirePlaceOrderUseCase()\n})\n\ndescribe('place order use case', () => {\n    test('can be wired', () => {\n        expect(placeOrderUseCase).toBeDefined()\n    })\n})",
-    'bounded-contexts/sales/application/use-cases/place-order-use-case.ts':
-        "import { defineHandler } from '@domain-first/handlers'\nimport type { OrderRepository } from '../../domain/aggregates/order/order-repository'\nimport type { PricingDomainService } from '../../domain/services/pricing-domain-service'\nimport type { PaymentGateway } from '../ports/payment-gateway'\nimport type { OrderSummaryQuery } from '../queries/order-summary-query'\nimport type { MarkOrderPaidCommand } from '../commands/mark-order-paid-command'\n\nexport class PlaceOrderUseCase {\n    constructor(\n        private readonly orderRepository: OrderRepository,\n        private readonly pricingDomainService: PricingDomainService,\n        private readonly paymentGateway: PaymentGateway,\n        private readonly orderSummaryQuery: OrderSummaryQuery,\n        private readonly markOrderPaidCommand: MarkOrderPaidCommand\n    ) {}\n\n    static inputSchema = {}\n    static outputSchema = {}\n\n    handle = defineHandler({\n        inputSchema: PlaceOrderUseCase.inputSchema,\n        outputSchema: PlaceOrderUseCase.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
+    'bounded-contexts/sales/application/use-cases/place-order/place-order-use-case.spec.ts':
+        "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type PlaceOrderUseCase } from './place-order-use-case'\nimport { wirePlaceOrderUseCase } from '../../../wiring/use-cases/wire-place-order-use-case'\n\nlet placeOrderUseCase: PlaceOrderUseCase\n\nbeforeEach(() => {\n    placeOrderUseCase = wirePlaceOrderUseCase()\n})\n\ndescribe('place order use case', () => {\n    test('can be wired', () => {\n        expect(placeOrderUseCase).toBeDefined()\n    })\n})",
+    'bounded-contexts/sales/application/use-cases/place-order/place-order-use-case.ts':
+        "import { defineHandler } from '@domain-first/handlers'\nimport type { OrderRepository } from '../../../domain/aggregates/order/order-repository'\nimport type { PricingDomainService } from '../../../domain/services/pricing-domain-service'\nimport type { PaymentGateway } from '../../ports/payment-gateway'\nimport type { OrderSummaryQuery } from '../../queries/order-summary-query'\nimport type { MarkOrderPaidCommand } from '../../commands/mark-order-paid-command'\n\nexport class PlaceOrderUseCase {\n    constructor(\n        private readonly orderRepository: OrderRepository,\n        private readonly pricingDomainService: PricingDomainService,\n        private readonly paymentGateway: PaymentGateway,\n        private readonly orderSummaryQuery: OrderSummaryQuery,\n        private readonly markOrderPaidCommand: MarkOrderPaidCommand\n    ) {}\n\n    static inputSchema = {}\n    static outputSchema = {}\n\n    handle = defineHandler({\n        inputSchema: PlaceOrderUseCase.inputSchema,\n        outputSchema: PlaceOrderUseCase.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
     'bounded-contexts/sales/domain/aggregates/order/entities/order-line.entity.ts':
         "import { domainType } from '@domain-first/types'\n\nexport class OrderLine extends domainType() {\n\n}",
     'bounded-contexts/sales/domain/aggregates/order/index.ts':
@@ -72,7 +72,7 @@ const generated: Record<string, string> = {
     'bounded-contexts/sales/wiring/repositories/wire-order-repository.ts':
         "import { wireClass } from '@domain-first/wire'\nimport { envBranchedWire } from '../../../../shared-kernel/wiring/env-branched-wire'\nimport { PrismaOrderRepository } from '../../infrastructure/repositories/prisma/prisma-order-repository'\nimport { InMemoryOrderRepository } from '../../infrastructure/repositories/in-memory/in-memory-order-repository'\nimport { wireInMemoryDbInfrastructureService } from '../../../../shared-kernel/wiring/infrastructure-services/wire-in-memory-db-infrastructure-service'\n\nconst wirePrismaImplementation = wireClass(PrismaOrderRepository, [])\n\nconst wireInMemoryImplementation = wireClass(InMemoryOrderRepository, [wireInMemoryDbInfrastructureService])\n\nexport const wireOrderRepository = envBranchedWire({\n    test: wireInMemoryImplementation,\n    development: wirePrismaImplementation,\n    production: wirePrismaImplementation\n})",
     'bounded-contexts/sales/wiring/use-cases/wire-place-order-use-case.ts':
-        "import { wireClass } from '@domain-first/wire'\nimport { PlaceOrderUseCase } from '../../application/use-cases/place-order-use-case'\nimport { wireOrderRepository } from '../repositories/wire-order-repository'\nimport { wirePricingDomainService } from '../domain-services/wire-pricing-domain-service'\nimport { wirePaymentGateway } from '../application-ports/wire-payment-gateway'\nimport { wireOrderSummaryQuery } from '../queries/wire-order-summary-query'\nimport { wireMarkOrderPaidCommand } from '../commands/wire-mark-order-paid-command'\n\nexport const wirePlaceOrderUseCase = wireClass(\n    PlaceOrderUseCase,\n    [wireOrderRepository, wirePricingDomainService, wirePaymentGateway, wireOrderSummaryQuery, wireMarkOrderPaidCommand]\n)",
+        "import { wireClass } from '@domain-first/wire'\nimport { PlaceOrderUseCase } from '../../application/use-cases/place-order/place-order-use-case'\nimport { wireOrderRepository } from '../repositories/wire-order-repository'\nimport { wirePricingDomainService } from '../domain-services/wire-pricing-domain-service'\nimport { wirePaymentGateway } from '../application-ports/wire-payment-gateway'\nimport { wireOrderSummaryQuery } from '../queries/wire-order-summary-query'\nimport { wireMarkOrderPaidCommand } from '../commands/wire-mark-order-paid-command'\n\nexport const wirePlaceOrderUseCase = wireClass(\n    PlaceOrderUseCase,\n    [wireOrderRepository, wirePricingDomainService, wirePaymentGateway, wireOrderSummaryQuery, wireMarkOrderPaidCommand]\n)",
     'shared-kernel/infrastructure/services/in-memory-db-infrastructure-service.ts':
         "import type { Order } from '../../../bounded-contexts/sales/domain/aggregates/order';\n\nexport class InMemoryDbInfrastructureService {\n    protected section<T>(key: string): T[] {\n        return []\n    }\n\n    orders = this.section<Order>('ORDERS');\n}\n",
     'shared-kernel/wiring/env-branched-wire.ts':
@@ -220,10 +220,10 @@ test('renaming an aggregate renames its files, classes, wires, dependents and in
         read(`${sales}/wiring/repositories/wire-purchase-repository.ts`)
     ).toContain('export const wirePurchaseRepository = envBranchedWire');
     const useCase = read(
-        `${sales}/application/use-cases/place-order-use-case.ts`
+        `${sales}/application/use-cases/place-order/place-order-use-case.ts`
     );
     expect(useCase).toContain(
-        "import type { PurchaseRepository } from '../../domain/aggregates/purchase/purchase-repository'"
+        "import type { PurchaseRepository } from '../../../domain/aggregates/purchase/purchase-repository'"
     );
     expect(useCase).toContain(
         'private readonly purchaseRepository: PurchaseRepository,'
@@ -266,7 +266,9 @@ test("renaming a port renames its adapters, wire and the dependents' parameters"
         read(`${sales}/wiring/application-ports/wire-payment-provider.ts`)
     ).toContain('export const wirePaymentProvider = envBranchedWire');
     expect(
-        read(`${sales}/application/use-cases/place-order-use-case.ts`)
+        read(
+            `${sales}/application/use-cases/place-order/place-order-use-case.ts`
+        )
     ).toContain('private readonly paymentProvider: PaymentProvider,');
 });
 
@@ -275,7 +277,7 @@ test('a move that would make a context import another one is refused and stages 
     const result = move(unit('query', 'order-summary'), { ownerPath: billing });
     expect(result.violations).toContainEqual([
         expect.stringMatching(
-            /sales\/application\/use-cases\/place-order-use-case\.ts$/
+            /sales\/application\/use-cases\/place-order\/place-order-use-case\.ts$/
         ),
         expect.stringMatching(
             /billing\/application\/queries\/order-summary-query$/

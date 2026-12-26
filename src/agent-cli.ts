@@ -47,6 +47,7 @@ import {
 import { restControllers, rootControllerFolder } from './rest-layout';
 import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
+import { assertUseCaseFolders } from './use-case-layout';
 import {
     addIntegration,
     deleteBackendUnitUseCase,
@@ -539,6 +540,8 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
     return actions[request.operation]();
 };
 const executeRefactor = async (request: AgentRequest, owner: Folder) => {
+    if (request.operation === 'move' || request.operation === 'delete')
+        assertUseCaseFolders(owner.path);
     if (
         (request.operation === 'move' || request.operation === 'delete') &&
         !findBackendUnits(owner.path).length &&
