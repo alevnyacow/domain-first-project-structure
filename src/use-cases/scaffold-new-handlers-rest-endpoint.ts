@@ -3,7 +3,7 @@ import { ConfigFile } from '../config-file';
 import { Folder } from '../file-system';
 import { ProjectRoot } from '../project-root';
 import { endpointLayout } from '../rest-endpoints';
-import { relativeImport } from '../wiring';
+import { relativeImport, typeImportTarget } from '../wiring';
 import { promptEndpointPlace } from './prompt-endpoint-place';
 import { findRestEndpointGenerator } from './rest-endpoint-generator';
 import { promptEndpointHandler } from './wire-dependency';
@@ -62,7 +62,7 @@ ${
 }${
     handler
         ? `
-import type { ${handler.typeName} } from '${relativeImport(endpointFile, handler.typeFile)}'`
+import type { ${handler.typeName} } from '${relativeImport(endpointFile, typeImportTarget(endpointFile, handler))}'`
         : ''
 }
 

@@ -575,7 +575,7 @@ Bounded contexts only. **Prompts**: `Name:`.
 | `application/use-cases/<name>/index.ts`            | Always     | Re-exports the use case                                                         |
 | `wiring/use-cases/wire-<name>-use-case.ts`         | With `wire` | `wire<Name>UseCase`                                                            |
 
-Everything in the folder belongs to the use case: its files may import each other, and `df-refactor` moves and deletes the folder whole. Generated files import `<name>-use-case` itself rather than the folder; so must adapters of other contexts, for which barrels are private.
+Everything in the folder belongs to the use case: its files may import each other, and `df-refactor` moves and deletes the folder whole. Generated endpoints and services of the same context import it from the folder, `application/use-cases/<name>`; its wire and spec import the file. So must `cross-context` adapters: barrels of other contexts are private.
 
 Up to 9.x use cases lay right in `application/use-cases/`. In a context that has such ones, this generator and `df-refactor`'s `Move or rename` and `Delete` stop with `UPGRADE_REQUIRED` until [`df-upgrade`](#df-upgrade) moves them.
 
@@ -1424,6 +1424,12 @@ Runtime routes and types don't change; only files move.
 | Step | Kind | Change |
 | --- | --- | --- |
 | Move every use case to its own folder | required | In every context, `application/use-cases/<name>-use-case.ts`, its spec and other `<name>-use-case.*` files move to `application/use-cases/<name>/`, which gets an `index.ts`. Imports of and in the moved files are rewritten in the whole project, tsconfig aliases included. Other files in `use-cases/` stay. A use case already in its folder gets the missing `index.ts`. An existing target file stops the upgrade |
+
+**Steps from 10.0**
+
+| Step | Kind | Change |
+| --- | --- | --- |
+| Import use cases of the same context from their folders | optional | Inside a context, named imports of `use-cases/<name>/<name>-use-case` become imports of `use-cases/<name>` (`<name>/index.js` when the import had an extension). Left as they are: the use case's own files, wiring, imports from other contexts, and use cases whose `index.ts` doesn't have `export * from './<name>-use-case'` |
 
 **Steps from 8.11 and 8.12 (Svelte)**
 

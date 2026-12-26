@@ -22,7 +22,10 @@ import {
     svelteToUIPropsManualStep,
     svelteToUIPropsStep
 } from './upgrade-svelte';
-import { useCaseFoldersStep } from './upgrade-use-cases';
+import {
+    useCaseBarrelImportsStep,
+    useCaseFoldersStep
+} from './upgrade-use-cases';
 
 type Draft = Record<string, unknown>;
 
@@ -204,6 +207,7 @@ export const upgradeSteps: UpgradeStep[] = [
     openapiExtractorNestedStep,
     openapiExtractorManualStep,
     useCaseFoldersStep,
+    useCaseBarrelImportsStep,
     inMemoryDbWithIdStep,
     svelteSwaggerPageStep,
     svelteSwaggerPackagesStep,

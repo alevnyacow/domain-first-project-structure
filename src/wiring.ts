@@ -688,12 +688,12 @@ const parameterName = (typeName: string) =>
 const dependencyBinding = (
     source: string,
     fromFile: string,
-    targetFile: string,
+    targetFiles: string[],
     originalName: string,
     preferredName: string
 ) => {
-    const existing = [...namedImportFiles(source, fromFile)].find(
-        ([, file]) => file === targetFile
+    const existing = [...namedImportFiles(source, fromFile)].find(([, file]) =>
+        targetFiles.includes(file)
     );
     if (existing) return existing[0];
     let name = preferredName;
@@ -702,6 +702,25 @@ const dependencyBinding = (
         name = `${preferredName}${suffix++}`;
     }
     return preferredName === originalName ? originalName : name;
+};
+
+/**
+ * What a consumer imports the module's type from: a use case of its own
+ * context through the barrel of its folder, anything else, use cases of
+ * other contexts included, from the file.
+ */
+export const typeImportTarget = (
+    fromFile: string,
+    { kind, typeFile }: Pick<WiredModule, 'kind' | 'typeFile'>
+) => {
+    const folder = path.dirname(typeFile);
+    return kind === 'use-cases' &&
+        boundedContextLocation(fromFile)?.name ===
+            boundedContextLocation(typeFile)?.name &&
+        path.basename(typeFile) === `${path.basename(folder)}-use-case.ts` &&
+        new File(path.join(folder, 'index.ts')).exists
+        ? folder
+        : typeFile;
 };
 
 const importedAs = (name: string, local: string) =>
@@ -732,16 +751,28 @@ export const wireDependencies = (
         const wireName = dependencyBinding(
             wireSource,
             consumer.wireFile,
-            dependency.wireFile,
+            [dependency.wireFile],
             dependency.wireName,
             context
                 ? `wire${prefix}${dependency.typeName}`
                 : dependency.wireName
         );
+        const typeTarget = typeImportTarget(implementation.file, dependency);
+        const typeFolder = path.dirname(dependency.typeFile);
+        /** However the class already imports it: the file or the barrel. */
+        const typeFiles = [
+            dependency.typeFile,
+            ...(typeTarget === typeFolder
+                ? [`${typeFolder}.ts`, path.join(typeFolder, 'index.ts')]
+                : [])
+        ];
+        const typeImported = [
+            ...namedImportFiles(classSource, implementation.file).values()
+        ].some((file) => typeFiles.includes(file));
         const typeName = dependencyBinding(
             classSource,
             implementation.file,
-            dependency.typeFile,
+            typeFiles,
             dependency.typeName,
             `${prefix}${dependency.typeName}`
         );
@@ -749,10 +780,11 @@ export const wireDependencies = (
             wireSource,
             `import { ${importedAs(dependency.wireName, wireName)} } from '${relativeImport(consumer.wireFile, dependency.wireFile)}'`
         );
-        classSource = addImport(
-            classSource,
-            `import type { ${importedAs(dependency.typeName, typeName)} } from '${relativeImport(implementation.file, dependency.typeFile)}'`
-        );
+        if (!typeImported)
+            classSource = addImport(
+                classSource,
+                `import type { ${importedAs(dependency.typeName, typeName)} } from '${relativeImport(implementation.file, typeTarget)}'`
+            );
         return { wireName, typeName };
     });
     wireFile.update(

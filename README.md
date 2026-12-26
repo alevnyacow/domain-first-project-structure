@@ -359,7 +359,7 @@ It finds what the project needs, shows every change and applies them together af
 
 From 7.x it splits the config into `project`, `backend` and `frontend`, records `frontend.react.framework` explicitly (`next` when `next` is in `package.json`, otherwise `react`), and moves `defaultPersistenceLayerImplementation` to the first saved primary type of repositories, commands and queries.
 
-From 9.x it moves every use case into its own folder, `application/use-cases/create-reminder/` with the use case, its spec and an `index.ts`, and rewrites the imports of it across the project.
+From 9.x it moves every use case into its own folder, `application/use-cases/create-reminder/` with the use case, its spec and an `index.ts`, and rewrites the imports of it across the project. An optional step makes the files of the same context import a use case from its folder, as newly generated code does.
 
 Then update the agent skills with `npx df-skills`.
 

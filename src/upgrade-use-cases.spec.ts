@@ -18,6 +18,7 @@ import {
 } from './file-system';
 import { lintProject } from './project-lint';
 import { planUpgrade } from './upgrade-steps';
+import { useCaseFoldersStep } from './upgrade-use-cases';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'df-upgrade-use-cases-'));
 let project: string;
@@ -90,7 +91,9 @@ test('use cases of 9.x move to folders and every import follows', async () => {
         "import type { FillUseCase } from '../../../../commerce/carts/application/use-cases/fill-use-case'"
     );
 
-    const { planned, changed } = await upgrade();
+    const { planned, changed } = await planUpgrade(config, () => true, [
+        useCaseFoldersStep
+    ]);
     expect(changed).toBe(true);
     expect(planned.map(({ step }) => step.id)).toEqual(['use-case-folders']);
     expect(planned[0].changes).toContain(
@@ -129,7 +132,112 @@ test('use cases of 9.x move to folders and every import follows', async () => {
             rule.includes('another context')
         )
     ).toEqual([]);
+
+    // The optional step: imports of the context's own use cases
+    const barrels = await upgrade();
+    expect(barrels.planned.map(({ step }) => step.id)).toEqual([
+        'use-case-barrel-imports'
+    ]);
+    expect(barrels.planned[0].changes).toHaveLength(1);
+    writePendingChanges();
+    expect(
+        read(`${sales}/presentation/services/a-presentation-service.ts`)
+    ).toBe(
+        "import type { PayUseCase } from '@/bounded-contexts/sales/application/use-cases/pay'\nimport { PayUseCase as Js } from '../../application/use-cases/pay/index.js'"
+    );
+    expect(read(adapter)).toContain("use-cases/fill/fill-use-case'");
+    expect(read(`${sales}/wiring/use-cases/wire-pay-use-case.ts`)).toContain(
+        "use-cases/pay/pay-use-case'"
+    );
     expect((await upgrade()).planned).toEqual([]);
+});
+
+test('imports stay when index.ts does not re-export the whole use case, or the step is declined', async () => {
+    const service = `${sales}/presentation/services/a-presentation-service.ts`;
+    const content =
+        "import { PayUseCase } from '../../application/use-cases/pay/pay-use-case'";
+    write(`${folder}/pay/pay-use-case.ts`, 'export class PayUseCase {}');
+    write(`${folder}/pay/index.ts`, "export { other } from './other'");
+    write(service, content);
+    expect((await upgrade()).planned).toEqual([]);
+    write(`${folder}/pay/index.ts`, 'export * from "./pay-use-case";');
+    expect((await planUpgrade(config, () => false)).changed).toBe(false);
+    writePendingChanges();
+    expect(read(service)).toBe(content);
+});
+
+test('generated consumers import a use case from its folder, once', async () => {
+    const scaffold = (request: object) =>
+        executeAgentRequest('df-scaffold', { context: 'sales', ...request });
+    ConfigFile.update({
+        backend: {
+            ...ConfigFile.backend,
+            domainFirstPackages: [
+                '@domain-first/wire',
+                '@domain-first/handlers-rest'
+            ]
+        }
+    });
+    writePendingChanges();
+    await executeAgentRequest('df-integration', {
+        operation: 'add',
+        integrations: ['rest-endpoint-generator']
+    });
+    await scaffold({ operation: 'use-case', name: 'pay' });
+    await scaffold({
+        operation: 'endpoint',
+        method: 'post',
+        path: '',
+        handler: 'sales:PayUseCase'
+    });
+    expect(read(`${sales}/presentation/rest/(root)/POST.ts`)).toContain(
+        "import type { PayUseCase } from '../../../application/use-cases/pay'\n"
+    );
+    expect(read(`${sales}/wiring/use-cases/wire-pay-use-case.ts`)).toContain(
+        "'../../application/use-cases/pay/pay-use-case'"
+    );
+    await scaffold({
+        operation: 'presentation-service',
+        name: 'view',
+        dependencies: { ViewPresentationService: ['sales:PayUseCase'] }
+    });
+    const view = `${sales}/presentation/services/view-presentation-service.ts`;
+    expect(read(view)).toContain(
+        "import type { PayUseCase } from '../../application/use-cases/pay'\n"
+    );
+    // A class that already imports it, from the file or the folder
+    for (const [name, from] of [
+        ['by-file', 'pay/pay-use-case'],
+        ['by-folder', 'pay']
+    ]) {
+        await scaffold({
+            operation: 'presentation-service',
+            name,
+            dependencies: {}
+        });
+        const file = `${sales}/presentation/services/${name}-presentation-service.ts`;
+        write(
+            file,
+            `import type { PayUseCase } from '../../application/use-cases/${from}'\n${read(file)}`
+        );
+        const className =
+            name === 'by-file'
+                ? 'ByFilePresentationService'
+                : 'ByFolderPresentationService';
+        await executeAgentRequest('df-refactor', {
+            operation: 'wire-dependency',
+            context: 'sales',
+            module: `sales:${className}:${className}`,
+            dependencies: { [className]: ['sales:PayUseCase'] }
+        });
+        expect(read(file).match(/import type \{ PayUseCase/g)).toHaveLength(1);
+        expect(read(file)).toContain('payUseCase: PayUseCase');
+    }
+    expect(lintProject(project, 'src')).toEqual([]);
+    // Of all of them, only the import written by hand is left to change
+    expect((await upgrade()).planned.map(({ changes }) => changes)).toEqual([
+        [expect.stringContaining('by-file-presentation-service.ts')]
+    ]);
 });
 
 test('together with the REST (root) step, an endpoint gets both changes', async () => {
@@ -146,7 +254,7 @@ test('together with the REST (root) step, an endpoint gets both changes', async 
     writePendingChanges();
     expect(exists(`${sales}/presentation/rest/POST.ts`)).toBe(false);
     expect(read(`${sales}/presentation/rest/(root)/POST.ts`)).toBe(
-        "import type { PayUseCase } from '../../../application/use-cases/pay/pay-use-case'"
+        "import type { PayUseCase } from '../../../application/use-cases/pay'"
     );
 });
 

@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { boundedContextLocation } from './context-dependencies';
 import { File } from './file-system';
-import { codeExtension, stageModuleMove } from './module-move';
+import {
+    codeExtension,
+    projectImports,
+    stageModuleMove,
+    toPosix
+} from './module-move';
 import { ProjectRoot } from './project-root';
 import { contextFolders, relative } from './upgrade-rest-root';
 import type { UpgradeContext, UpgradeStep } from './upgrade-steps';
@@ -91,5 +97,91 @@ export const useCaseFoldersStep: UpgradeStep = {
             });
         for (const { file, content } of indexes)
             new File(file).addLineIfMissing(content);
+    }
+};
+
+const namedImport =
+    /(\b(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*)(['"])([^'"\n]+)\3/g;
+
+/**
+ * Files of a context with their imports of its use case files turned into
+ * imports of the use case folders. Left as they are: the use case's own
+ * files, wiring, and folders whose `index.ts` doesn't re-export everything.
+ */
+const barrelImports = (context: UpgradeContext) => {
+    const contexts = contextFolders(context);
+    const { codeFiles, resolve, specifierFor } = projectImports(
+        new ProjectRoot().path
+    );
+    const reExported = (folder: string) => {
+        const index = new File(path.join(folder, 'index.ts'));
+        return (
+            index.exists &&
+            index.data.split('\n').some(
+                (line) =>
+                    line
+                        .trim()
+                        .replace(/;$/, '')
+                        .replaceAll('"', "'")
+                        .replace(/\.[cm]?[jt]s'$/, "'") ===
+                    indexOfUseCase(path.basename(folder))
+            )
+        );
+    };
+    const changes = new Map<string, string>();
+    for (const [file, content] of codeFiles) {
+        const contextFolder = contexts.find((folder) =>
+            file.startsWith(`${folder}${path.sep}`)
+        );
+        if (
+            !contextFolder ||
+            boundedContextLocation(file)?.segments[0] === 'wiring'
+        )
+            continue;
+        const next = content.replace(
+            namedImport,
+            (statement, start, names, quote, specifier) => {
+                const resolution = resolve(specifier, file);
+                const [, name, extension] =
+                    (resolution &&
+                        toPosix(
+                            path.relative(contextFolder, resolution.resolved)
+                        ).match(
+                            /^application\/use-cases\/([^/]+)\/\1-use-case(\.[cm]?[jt]s)?$/
+                        )) ??
+                    [];
+                if (!resolution || !name || /\bdefault\b/.test(names))
+                    return statement;
+                const folder = path.join(contextFolder, folderOfUseCase(name));
+                if (
+                    file.startsWith(`${folder}${path.sep}`) ||
+                    !reExported(folder)
+                )
+                    return statement;
+                // ESM specifiers with extensions don't resolve folders
+                const target = extension
+                    ? path.join(folder, `index${extension}`)
+                    : folder;
+                return `${start}${quote}${specifierFor(file, target, resolution.alias)}${quote}`;
+            }
+        );
+        if (next !== content) changes.set(file, next);
+    }
+    return changes;
+};
+
+export const useCaseBarrelImportsStep: UpgradeStep = {
+    id: 'use-case-barrel-imports',
+    kind: 'optional',
+    title: 'Import use cases of the same context from their folders',
+    detect: (context) => barrelImports(context).size > 0,
+    plan: (context) =>
+        [...barrelImports(context).keys()].map(
+            (file) =>
+                `${relative(file)}: use-cases/<name>/<name>-use-case → use-cases/<name>`
+        ),
+    apply: (context) => {
+        for (const [file, content] of barrelImports(context))
+            new File(file).update(content);
     }
 };
