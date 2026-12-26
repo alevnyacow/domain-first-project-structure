@@ -1,3 +1,10 @@
+# [9.7.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.6.0...v9.7.0) (2026-12-26)
+
+
+### Features
+
+* df-refactor moves, renames and deletes REST endpoints ([577f52e](https://github.com/alevnyacow/domain-first-project-structure/commit/577f52e06309a650f283f3a1d829b298f8d69060))
+
 # [9.6.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.5.0...v9.6.0) (2026-12-22)
 
 
