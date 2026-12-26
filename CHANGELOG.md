@@ -1,3 +1,10 @@
+## [10.0.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v10.0.0...v10.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* files of a context import its use cases from their folders ([d8aec68](https://github.com/alevnyacow/domain-first-project-structure/commit/d8aec68385a260edbb831fd57605e83287de0dda))
+
 # [10.0.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.7.0...v10.0.0) (2026-12-26)
 
 
