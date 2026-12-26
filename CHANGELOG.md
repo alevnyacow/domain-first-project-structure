@@ -1,3 +1,18 @@
+# [10.0.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.7.0...v10.0.0) (2026-12-26)
+
+
+### Features
+
+* use cases live in their own folders ([65d5fbd](https://github.com/alevnyacow/domain-first-project-structure/commit/65d5fbdb2e5df9bba3c4a1fb0c9a500bff79de43))
+
+
+### BREAKING CHANGES
+
+* use cases right in application/use-cases/ are no longer
+supported. Run npx df-upgrade to move them to application/use-cases/<name>/.
+Until then, generating a use case and moving or deleting modules in such
+a context stop with UPGRADE_REQUIRED.
+
 # [9.7.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v9.6.0...v9.7.0) (2026-12-26)
 
 
