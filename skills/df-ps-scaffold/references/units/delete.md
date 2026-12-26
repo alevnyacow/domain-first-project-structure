@@ -8,7 +8,9 @@ When: a module is no longer needed. Never delete module files by hand: the CLI r
 
 JSON: `npx df-refactor --request` with `{ "operation": "delete", "context": "sales", "module": "query:orders" }`.
 
-Deleted: the files of the unit, as Move or rename moves them (an aggregate with its whole folder, entities and value objects inside included). Cleaned up: an entity's or value object's `export *` in its aggregate's `index.ts`, and an aggregate's in-memory DB section with its import.
+Deleted: the files of the unit, as Move or rename moves them (an aggregate with its whole folder, entities and value objects inside included). Cleaned up: an entity's or value object's `export *` in its aggregate's `index.ts`, and an aggregate's in-memory DB section with its import, an endpoint's re-exports in the `restHandlers` barrels.
+
+A REST endpoint: `{ "operation": "delete", "context": "sales", "module": "endpoint:orders/recent/get" }`. Its URL stops working and its handler stays; to delete both, delete the endpoint first. Then regenerate the OpenAPI document and the API client with the project's scripts.
 
 Refused while other files import the module: other modules, their wires and specs, or importers of the aggregate barrel that name an entity or value object. The CLI prints `Nothing was deleted: these files still use it.` with each `file → import` (JSON: `DELETE_NOT_ALLOWED` with `details.usedBy`) and changes nothing. Remove the uses first: delete the dependent module first, or remove the dependency from its wire and constructor together, which needs the approved plan (rule 3 exception).
 

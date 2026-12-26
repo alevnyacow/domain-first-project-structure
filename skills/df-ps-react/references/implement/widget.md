@@ -1,6 +1,6 @@
 # Implementing a widget
 
-Logic first, then the look. The logic (contract, UI model, error handling) is the same for every widget type and is written before any markup; the widget type only decides where the look lives. Rules of `../../SKILL.md` apply.
+Backend and business logic first, then the look and its presentation logic. The model contract, backend data and error handling are the same for every widget type; the widget type only decides where the look and its interaction state live. Rules of `../../SKILL.md` apply.
 
 Example: `orders`, a list of orders with a Cancel button, on `GET /api/sales/orders` (`OrdersQuery`) and `POST /api/sales/orders/:orderId/cancel` (`CancelOrderCommand`, fails with `sales.order-already-shipped`).
 
@@ -8,8 +8,8 @@ Example: `orders`, a list of orders with a Cancel button, on `GET /api/sales/ord
 
 ### 1. Contract: `types.ts`
 
-- **Widget props**: what the page knows — identifiers, filters, callbacks. Never fetched data: the widget loads its own.
-- **UI props**: everything the look needs, display-ready (formatted strings, flags). No API or domain types. Shape them so a look can't receive a combination the screen doesn't have, and document them on the type: they are what every look renders.
+- **Widget props** are usually empty. Let the widget load its data and manage its selection. Add props only for inputs or actions the caller owns, such as the URL filter and navigation callback in the orders example below.
+- **UI props**: everything the model supplies to the look, display-ready (formatted strings, flags, typed actions). No API or domain types. Shape them so a look can't receive a combination the screen doesn't have, and document them on the type: they are what every look renders. Ephemeral values the look creates itself (drafts, visibility, focus) are not UI model props.
 
 ```ts
 /** What the page passes: identifiers, filters and callbacks, never fetched data. */
@@ -50,7 +50,7 @@ The example is one way to shape them: a union by `state`, one variant per screen
 
 ### 2. UI model: `hooks/use-<name>-ui-model.ts`
 
-The only place with logic: props → UI props. Call every hook first, then build the UI props for the current situation (in the example: pending → error → empty → ready).
+The place for backend and business logic: props → UI props. It owns queries, mutations, cache invalidation, business rules, error mapping and display-ready derived data. Call every hook first, then build the UI props for the current situation (in the example: pending → error → empty → ready). Presentation state and event handling stay in the look.
 
 ```ts
 import { useQueryClient } from "@tanstack/react-query";
@@ -127,11 +127,93 @@ export const useOrdersUIModel = (
 
 - **Data**: the generated hooks in `…/react/data-layer/orval/<tag>/<tag>.ts`, named after the handler (`useOrdersQuery`, `useCancelOrderCommand`). Not `useEffect` + `fetch`. Imports: relative (one `../` more per folder of a nested name) or the project's `@/` alias.
 - **Mutations**: invalidate what they change with the generated key function; without arguments it matches every key of the endpoint. Per-row pending: compare `variables`.
-- **Derived values and local state** (formatting, `canCancel`, an open dialog) live here; heavy computations in `useMemo`.
+- **Derived backend and business values** (formatting, `canCancel`, selected IDs supplied by the widget contract) live here; heavy computations in `useMemo`.
+- **No presentation state**: input drafts, an open dialog or inline form, focus, hover and local validation belong to the look. A value derived from that state, such as a disabled submit button for an empty draft, is also computed by the look.
 
 ## Part 2. The look
 
-A look is a component taking the UI props; it renders only what it receives — no data hooks, no formatting, no decisions (`row.canCancel` comes ready). Pieces come from UI-kit (`…/react/ui-kit/`); a missing generic piece is a new UI-kit component (`df-react`). With a union, as in the example, switch on its discriminant without destructuring: every variant is handled, so a new one fails to compile in every look.
+A look is a component taking the UI props and owning its presentation behavior. It has no data hooks, backend imports, business formatting or business decisions (`row.canCancel` comes ready). It may use local state, reducers, interaction effects and event handlers for everything the user does before or around those model actions. Pieces come from UI-kit (`…/react/ui-kit/`); a missing generic piece is a new UI-kit component (`df-react`). With a union, as in the example, switch on its discriminant without destructuring: every variant is handled, so a new one fails to compile in every look.
+
+### Presentation state in the look
+
+| UI model                                    | Look                                                 |
+| ------------------------------------------- | ---------------------------------------------------- |
+| Loading backend data                        | Input drafts and open/closed state                   |
+| Selected IDs exposed by the widget contract | Focus, hover and keyboard handling                   |
+| Mutations and cache invalidation            | Local validation and submit-button state             |
+| Typed backend errors mapped to display text | Resetting a draft and reacting to an action's result |
+
+When a look must react to an asynchronous action, give that action a typed result. For example, `onCreate` resolves `true` only after the tag was created; expected request failures resolve `false` and are already reflected in `error` / `isCreating`. The model implements it with `mutateAsync`; the look keeps the draft and decides when to close and reset:
+
+```tsx
+import { type FC, useState } from "react";
+import { Button } from "../../../ui-kit/button";
+import { Input } from "../../../ui-kit/input";
+
+export type CreateTagUIProps = {
+    isCreating: boolean;
+    error: string | null;
+    onCreate: (name: string) => Promise<boolean>;
+    onClearError: () => void;
+};
+
+export const CreateTagUI: FC<CreateTagUIProps> = (props) => {
+    const [adding, setAdding] = useState(false);
+    const [draft, setDraft] = useState("");
+    const name = draft.trim();
+    const disabled = name.length === 0 || props.isCreating;
+
+    const create = async () => {
+        if (disabled) return;
+        if (await props.onCreate(name)) {
+            setAdding(false);
+            setDraft("");
+        }
+    };
+
+    const cancel = () => {
+        setAdding(false);
+        setDraft("");
+        props.onClearError();
+    };
+
+    if (!adding) {
+        return (
+            <Button onPress={() => setAdding(true)}>Add tag</Button>
+        );
+    }
+
+    return (
+        <div>
+            <Input
+                aria-label="Tag name"
+                disabled={props.isCreating}
+                value={draft}
+                onChange={(event) => {
+                    setDraft(event.target.value);
+                    props.onClearError();
+                }}
+                onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        void create();
+                    }
+                }}
+            />
+            <Button
+                disabled={disabled}
+                onPress={() => void create()}
+            >
+                Add
+            </Button>
+            <Button onPress={cancel}>Cancel</Button>
+            {props.error && <p role="alert">{props.error}</p>}
+        </div>
+    );
+};
+```
+
+If several looks of the same headless widget need identical interaction behavior, extract a hook inside `ui/`. Do not move that behavior into the shared UI model or a generic app-wide hook merely to reuse it between those looks.
 
 ### With separated UI (default): one look in `ui/<name>-widget-ui.tsx`
 
@@ -195,11 +277,11 @@ The generated `<name>-widget.tsx` already renders it: `<OrdersWidgetUI {...useOr
 
 ### Headless: several looks, picked by the page
 
-The same logic shown in different ways (a table on one page, links in a side panel). Differences from separated:
+The same backend and business logic shown in different ways (a table on one page, links in a side panel). Differences from separated:
 
 - The widget props include `UI: FC<OrdersWidgetUIProps>` (generated); the UI model takes `Omit<OrdersWidgetProps, 'UI'>` (generated signature).
-- Each look is a component in the widget's own `ui/`, named by its look: `ui/orders-table-ui.tsx` (`OrdersTableUI`), `ui/orders-compact-ui.tsx` (`OrdersCompactUI`). Never in the page, another widget or UI-kit. The generator creates no `ui/` here: create the looks and their stories yourself (`../../SKILL.md`, "Files you may create by hand").
-- A look handles everything the contract allows, even if it renders some of it as `null` (the compact list shows nothing while loading). What a look needs (a shorter title) goes into the contract for all looks.
+- Each look is a component in the widget's own `ui/`, named by its look: `ui/orders-table-ui.tsx` (`OrdersTableUI`), `ui/orders-compact-ui.tsx` (`OrdersCompactUI`). Never in the page, another widget or UI-kit. Each look owns its presentation state; interaction behavior shared by several looks may live in a hook inside `ui/`. The generator creates no `ui/` here: create the looks and their stories yourself (`../../SKILL.md`, "Files you may create by hand").
+- A look handles everything the model contract allows, even if it renders some of it as `null` (the compact list shows nothing while loading). What every look needs from the model (a shorter title) goes into the shared contract. Look-only drafts, visibility flags and their initial story values stay in that look's own props.
 - `index.ts` exports the widget, the contract and every look; pages import only from it:
 
 ```ts
@@ -220,7 +302,7 @@ One component: the UI model's code at the top, then the markup of a look. Part 1
 
 ### Stories: `ui/<look>.stories.tsx`
 
-One stories file per look (separated: the generated `ui/<name>-widget-ui.stories.tsx`; headless: titled `Widgets/<Name>/<Look>`). A story per visibly different case of the UI props (in the example: per state, plus the refused cancellation), with complete props; callbacks are `fn()` from `storybook/test`. Keep the generated `meta`, title and `storybookFramework` import.
+One stories file per look (separated: the generated `ui/<name>-widget-ui.stories.tsx`; headless: titled `Widgets/<Name>/<Look>`). A story per visibly different case of the UI props (in the example: per state, plus the refused cancellation), with complete props; callbacks are `fn()` from `storybook/test`. Cover interaction states owned by the look too: use look-only props such as `defaultOpen` / `defaultDraft`, or a `play` function that opens the control and fills the input. Keep the generated `meta`, title and `storybookFramework` import.
 
 ```tsx
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -283,7 +365,9 @@ Suggest the Orval integration (`! npx df-integration`) and wait. If declined: Ta
 
 ## Checklist
 
-- [ ] Contract: widget props are what the page knows; UI props display-ready, documented, without impossible combinations.
-- [ ] Model: hooks first, then the UI props for the current situation; mutations invalidate; every explained code is a typed branch.
-- [ ] Looks render only their props and use UI-kit; headless looks are in the widget's `ui/` and its `index.ts`.
-- [ ] A story per visibly different case of each look.
+- [ ] Widget props are empty unless the caller supplies essential context or actions. UI model props are display-ready, documented, and exclude impossible combinations and ephemeral presentation state.
+- [ ] Model: hooks first, then the UI props for the current situation; mutations invalidate; every explained code is a typed branch; no drafts or visibility flags.
+- [ ] Looks own local interaction state and handlers, use UI-kit, and receive display-ready business data without accessing backend modules.
+- [ ] Async actions expose a typed result when a look must react to success or failure.
+- [ ] Headless looks are in the widget's `ui/` and its `index.ts`; interaction behavior shared only by those looks stays in `ui/`.
+- [ ] A story per visibly different model and interaction state of each look.

@@ -154,7 +154,7 @@ The installed schema is authoritative and rejects unknown fields. `df-scaffold` 
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
 - `dependencies` maps each implementation/class name to qualified dependency IDs. Omitted entries keep checked suggestions; an explicit `[]` disables suggestions. Every supplied group must apply to the operation, otherwise nothing is written.
 - New implementations select a `contract` and, with a branched wire, an explicit nonempty `environments` list. Their dependency groups refer to the new concrete class.
-- Backend moves select a unit ID in `module`, with optional `name`, `targetContext` and `aggregate`. Frontend moves (`df-refactor`) use `module` and a new `name`, without `context`. Moves use the same validation/import rewriting as the menus.
+- Backend moves select a unit ID in `module`, with optional `name`, `targetContext` and `aggregate`; an endpoint (`endpoint:orders/:id/get`) takes `controller` (`(root)` for the context root), `method` and `path` instead. Frontend moves (`df-refactor`) use `module` and a new `name`, without `context`. Moves use the same validation/import rewriting as the menus.
 - Endpoints use `controller`, `method`, `path` and a qualified `handler` when a wired handler is available. A missing controller is created; without `controller`, the endpoint belongs to the context-root controller `(root)` (`/<context>/<path>`). REST tooling must already be configured.
 - Integration IDs are `storybook`, `rest-endpoint-generator`, `in-memory-db`, `prisma`, `drizzle`, `vitest`, `playwright`, `testcontainers`, `openapi`, `orval`. Optional integration-specific fields include `nextAdapter`, `svelteAdapter`, `withService`, `configureReact`, `replaceTestingLibrary`, `openapiPath`, `routePrefix`, `withExtractor`, `swaggerPage`, `targets`. Conditional configuration changes require their explicit boolean field. Script conflicts require `scriptConflicts: { "storybook": "keep" }` (`keep`, `replace`, `rename`); renames also use `scriptNames`.
 - `dryRun: true` computes the full proposed operation without writing anything.
@@ -858,7 +858,7 @@ Prints `No wired modules here yet.` when there are no modules, and `No dependenc
 
 `Move or rename` renames a module of the selected context or the Shared Kernel, or moves it to another bounded context or the Shared Kernel. Modules are found by their file layout, so it works without `wire` too.
 
-1. `Module:` lists aggregates, entities, value objects, services, ports, queries, commands and use cases, grouped by kind. Entities and value objects of an aggregate show it: `order-line (order)`.
+1. `Module:` lists aggregates, entities, value objects, services, ports, queries, commands, use cases and [REST endpoints](#move-or-rename-a-rest-endpoint), grouped by kind. Entities and value objects of an aggregate show it: `order-line (order)`.
 2. `Move to:` the current place (`(stays)`), every bounded context, and the Shared Kernel for the kinds it has: entities, value objects, services and ports.
 3. `Aggregate:` for entities and value objects, when the target context has aggregates: `No aggregate` or one of them.
 4. `New name:` kebab-case, the current name by default. A taken target file, a kind the Shared Kernel doesn't have, or the same name and place are rejected.
@@ -875,6 +875,20 @@ Every import of the module in the project follows it, relative paths and tsconfi
 
 Before anything changes, the CLI checks bounded context isolation after the move, allowing cross-context port adapters and matching wiring dependencies described below. Other imports between contexts are forbidden; the Shared Kernel may import only a context's `domain/errors` (and the in-memory DB its domain models). When the move breaks it, the CLI prints `Nothing was moved: these imports would cross a bounded context boundary.`, every such import with paths after the move, and nothing is changed. Otherwise it lists the files to move and to update and asks `Apply?`.
 
+#### Move or rename a REST endpoint
+
+An endpoint, listed by its route (`GET /sales/orders/:id`), stays in its context and is asked for other things instead of `Move to:` and `New name:`; the current values are the defaults:
+
+1. `Controller:` `(root)`, an existing one or `New controller`.
+2. `Method:`
+3. `Relative path (split by "/", just "/" for none):`. The rules of [New Handlers-REST Endpoint](#new-handlers-rest-endpoint) apply; a taken endpoint or wire file and an unchanged place are rejected.
+
+The endpoint file (with a `<METHOD>.spec.ts` next to it) and its wire move, and `<Class>` and `wire<Class>` are renamed wherever they are imported. In the endpoint, `route` and the generated tag are updated. The re-exports `restHandlers` is built from follow, and a controller left without endpoints is removed from them.
+
+Before `Apply?` the CLI prints the URL change and what is left to you: a `route` that isn't the generated literal, `.input` / `.mapInput` when the path parameters or the method change, the OpenAPI document and the API client.
+
+In JSON mode: `{ "operation": "move", "context": "sales", "module": "endpoint:orders/recent/get", "path": "latest" }`, with optional `controller` (`(root)` for the context root), `method` and `path` (`""` for none); omitted ones stay. `name`, `targetContext` and `aggregate` don't apply. `--describe` lists `endpoints` of each context with `id`, `route` and `file`.
+
 ### Delete
 
 `Delete` deletes a module of the selected context or the Shared Kernel. Modules are found by their file layout, as for [Move or rename](#move-or-rename).
@@ -884,6 +898,8 @@ Before anything changes, the CLI checks bounded context isolation after the move
 3. Otherwise it lists the files to delete and to update, and asks `Delete?` (default: No).
 
 Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a service or use case with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
+
+A REST endpoint is deleted with its spec and wire, and its re-exports are cleaned up. After the last endpoint of the project, `<rootFolder>/presentation/rest/wires.ts` stays as an empty module, so `restHandlers` is an empty list. The handler the endpoint exposed stays: delete it separately, after the endpoint.
 
 In JSON mode, `{ "operation": "delete", "context": "sales", "module": "query:orders" }`; a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
 

@@ -197,6 +197,7 @@ export class File extends FileSystemItem {
      * (exclusive), which must contain the file.
      */
     delete = (stopAt: string) => {
+        pendingFiles.delete(this.path);
         pendingDeletions.set(this.path, stopAt);
     };
 

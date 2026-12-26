@@ -38,7 +38,13 @@ import {
     frontendKindTitles,
     type ReactModuleKind
 } from './react-module-move';
-import { restControllers } from './rest-layout';
+import {
+    endpointId,
+    endpointLayout,
+    endpointTitle,
+    findRestEndpoints
+} from './rest-endpoints';
+import { restControllers, rootControllerFolder } from './rest-layout';
 import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
 import {
@@ -64,8 +70,8 @@ import {
     wireDependency
 } from './use-cases';
 import { integrationDescriptions } from './use-cases/add-integration';
+import { rootControllerChoice } from './use-cases/prompt-endpoint-place';
 import { findRestEndpointGenerator } from './use-cases/rest-endpoint-generator';
-import { rootControllerChoice } from './use-cases/scaffold-new-handlers-rest-endpoint';
 import { availableDependencies, findWiredModules } from './wiring';
 
 export type AgentRequest = {
@@ -247,6 +253,16 @@ export const describeAgentCommand = (command: AgentCommand) => {
                               implementations: unit.labels
                           })
                       ),
+                      endpoints: findRestEndpoints(owner.folder.path).map(
+                          (endpoint) => ({
+                              id: endpointId(endpoint),
+                              route: endpointTitle(owner.folder.path, endpoint),
+                              file: relative(
+                                  endpointLayout(owner.folder.path, endpoint)
+                                      .endpointFile
+                              )
+                          })
+                      ),
                       contracts: findContracts(owner.folder.path).map(
                           (unit) => ({
                               id: unitId(unit),
@@ -394,6 +410,16 @@ const answersFor = (
         defaults.aggregate = 'No aggregate';
     if (request.widgetType === 'separated')
         answers.widgetType = 'with separated ui';
+    const selectController = (controller: string) => {
+        delete answers.controller;
+        if (controller === rootControllerFolder) {
+            answers.controllerSelection = rootControllerChoice;
+            return;
+        }
+        const existing = restControllers(owner!.path).includes(controller);
+        answers.controllerSelection = existing ? controller : 'New controller';
+        if (!existing) answers.controllerName = controller;
+    };
     if (command === 'df-scaffold') {
         if (
             request.operation === 'error' ||
@@ -406,22 +432,14 @@ const answersFor = (
                       ? `New error in namespace ${request.namespace}`
                       : 'New error without namespace';
         if (request.operation === 'endpoint') {
-            delete answers.controller;
-            if (request.controller === undefined)
-                answers.controllerSelection = rootControllerChoice;
-            else {
-                const existing = restControllers(owner!.path).includes(
-                    request.controller
-                );
-                answers.controllerSelection = existing
-                    ? request.controller
-                    : 'New controller';
-                if (!existing) answers.controllerName = request.controller;
-            }
+            selectController(request.controller ?? rootControllerFolder);
         }
     }
-    if (command === 'df-refactor' && request.operation === 'move')
+    if (command === 'df-refactor' && request.operation === 'move') {
         defaults.targetContext = request.context;
+        if (request.module?.startsWith('endpoint:') && request.controller)
+            selectController(request.controller);
+    }
     return { answers, defaults };
 };
 
@@ -523,7 +541,8 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
 const executeRefactor = async (request: AgentRequest, owner: Folder) => {
     if (
         (request.operation === 'move' || request.operation === 'delete') &&
-        !findBackendUnits(owner.path).length
+        !findBackendUnits(owner.path).length &&
+        !findRestEndpoints(owner.path).length
     )
         throw new RequestError(
             'TARGET_NOT_FOUND',

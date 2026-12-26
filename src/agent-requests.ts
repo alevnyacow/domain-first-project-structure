@@ -1,5 +1,6 @@
 import z from 'zod';
 import { implementationLabelSchema } from './implementation-options-schema';
+import { rootControllerFolder } from './rest-layout';
 import { integrationIds } from './use-cases/add-integration';
 
 const name = implementationLabelSchema;
@@ -17,6 +18,10 @@ const pageName = z
     .describe(
         'Page name, nested by "/"; a ":param" segment is a path parameter (orders/:orderId), passed to the page as a string prop.'
     );
+const endpointMethod = z.enum(['get', 'post', 'put', 'patch', 'delete']);
+const endpointPath = z
+    .string()
+    .regex(/^(?:\/?(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*))*\/?$/);
 const id = z.string().min(1);
 const implementation = z.strictObject({
     type: name,
@@ -129,10 +134,8 @@ export const scaffoldRequestSchema = z.discriminatedUnion('operation', [
             .describe(
                 'Omit for the context-root controller (root): `/<context>/<path>`.'
             ),
-        method: z.enum(['get', 'post', 'put', 'patch', 'delete']),
-        path: z
-            .string()
-            .regex(/^(?:\/?(?:[a-zA-Z0-9_-]+|:[a-zA-Z][a-zA-Z0-9_]*))*\/?$/),
+        method: endpointMethod,
+        path: endpointPath,
         handler: id
             .optional()
             .describe(
@@ -160,10 +163,26 @@ const backendRefactorOperations = [
     operation('move', {
         ...common,
         ...owner,
-        module: id.describe('Exact unit ID from --describe.'),
+        module: id.describe(
+            'Exact unit ID from --describe. An endpoint takes controller, method and path; other units take name, targetContext and aggregate.'
+        ),
         targetContext: nestedName.optional(),
         name: name.optional(),
-        aggregate: name.optional()
+        aggregate: name.optional(),
+        controller: z
+            .union([name, z.literal(rootControllerFolder)])
+            .optional()
+            .describe(
+                'Endpoints only: the new controller, or (root) for the context root. Omitted: stays.'
+            ),
+        method: endpointMethod
+            .optional()
+            .describe('Endpoints only: the new method. Omitted: stays.'),
+        path: endpointPath
+            .optional()
+            .describe(
+                'Endpoints only: the new path below the controller, "" for none. Omitted: stays.'
+            )
     })
 ] as const;
 export const backendRefactorOperationNames: readonly string[] =

@@ -205,11 +205,11 @@ Choose **Infrastructure → New Implementation** to give an existing repository,
 
 ### How to move or rename a module
 
-Run `npx df-refactor`, pick the context and choose **Move or rename**: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. Its files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
+Run `npx df-refactor`, pick the context and choose **Move or rename**: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. A REST endpoint changes its controller, method or path inside its context: the class, wire, `route` and tag follow, and the CLI shows how the URL changes. A module's files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
 
 ### How to delete a module
 
-Run `npx df-refactor`, pick the context, choose **Delete** and pick the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
+Run `npx df-refactor`, pick the context, choose **Delete** and pick the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section, an endpoint's lines in the barrels of `restHandlers`). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
 
 ### How to add errors
 

@@ -38,8 +38,8 @@ All operations support `dryRun` and `overwrite`. Except `bounded-context`, they 
 | Operation | Required fields beyond operation/context | Optional fields and conditions |
 | --- | --- | --- |
 | `wire-dependency` | `module`, `dependencies` | `module` is a wiring target ID, not a contract/unit ID. Adds only eligible dependencies not already wired to that implementation. |
-| `move` | `module` | `module` is a unit ID. Optional `name`, `targetContext`, `aggregate`; omitted name/context keep the existing ones. A same-owner entity/value-object keeps its aggregate by default. The target aggregate must exist; the target context must be a discovered, allowed destination for that unit kind. Illegal cross-context imports reject the move. |
-| `delete` | `module` | `module` is a unit ID. Deletes every file of the unit and its generated references (aggregate barrel re-export, in-memory DB section). Refused with `DELETE_NOT_ALLOWED` and `details.usedBy` while other files import it; nothing changes. |
+| `move` | `module` | `module` is a unit ID. Optional `name`, `targetContext`, `aggregate`; omitted name/context keep the existing ones. A same-owner entity/value-object keeps its aggregate by default. The target aggregate must exist; the target context must be a discovered, allowed destination for that unit kind. Illegal cross-context imports reject the move. An endpoint ID takes `controller` (`(root)` for the context root), `method` and `path` (`""` for none) instead; omitted ones stay. |
+| `delete` | `module` | `module` is a unit or endpoint ID. Deletes every file of the unit and its generated references (aggregate barrel re-export, in-memory DB section, `restHandlers` barrels). Refused with `DELETE_NOT_ALLOWED` and `details.usedBy` while other files import it; nothing changes. |
 
 ## Dependency keys and system implementations
 

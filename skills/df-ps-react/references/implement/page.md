@@ -14,7 +14,7 @@ Screen state that several widgets share (a filter, a selected tab, an open item)
 
 ### 2. Wiring the widgets: `pages/<name>-page.tsx`
 
-Each widget gets its props from the page props; its callbacks navigate. Widgets never talk to each other directly: one widget's callback changes the URL, the new page props reach the other widget. The page's only hook is the router's navigation (`useRouter` from `next/navigation`; `useNavigate` with React Router).
+Render most widgets without props. When a widget depends on the route, pass the relevant page props and navigation callbacks. Widgets never talk to each other directly: one widget's callback changes the URL, the new page props reach the other widget. The page's only hook is the router's navigation (`useRouter` from `next/navigation`; `useNavigate` with React Router).
 
 ```tsx
 "use client";
