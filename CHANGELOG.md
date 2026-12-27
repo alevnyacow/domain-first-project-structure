@@ -1,3 +1,10 @@
+## [10.0.2](https://github.com/alevnyacow/domain-first-project-structure/compare/v10.0.1...v10.0.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* added schema reusing and boundaries description in df-principles.md ([f5664b6](https://github.com/alevnyacow/domain-first-project-structure/commit/f5664b670f78e9e9cb1323104c9baf0841b7d8b2))
+
 ## [10.0.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v10.0.0...v10.0.1) (2026-12-26)
 
 
