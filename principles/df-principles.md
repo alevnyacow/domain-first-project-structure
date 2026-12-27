@@ -31,3 +31,23 @@ if (p.uid === rid && !p.del && p.pubAt) { … }
 // Good
 if (post.hasAuthor(requesterId) && post.published) { … }
 ```
+
+## Schema reuse and boundaries
+
+- **Reuse a domain field validator when the value has the same domain meaning** — don't restate its constraints or reuse validators just because primitive types match.
+- **The use case owns its shape and field names:** rename fields for callers and omit fields it fills itself (`id`, `ownerId`, defaults).
+- **Application schemas validate domain instances/value objects; transport schemas validate plain JSON** — convert between them in `mapInput` / `mapOutput`.
+- **State-dependent business rules** (uniqueness, ownership, existence) run in the handler and throw domain errors, not schema refinements.
+
+Example with Zod (`EventTag` has `ownerId: Identifier` and `name: z.string().nonempty()`):
+
+```ts
+static inputSchema = z.object({
+    userId: EventTag.schema.shape.ownerId,
+    tagName: EventTag.schema.shape.name
+});
+static outputSchema = z.object({ tagId: z.instanceof(EventTagId) });
+
+// HTTP endpoint: body = inputSchema.pick({ tagName: true }), mapInput adds userId from auth context
+// response body schema = EventTagId.schema (string), mapOutput returns tagId.snapshot
+```
