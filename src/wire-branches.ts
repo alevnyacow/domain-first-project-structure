@@ -7,14 +7,13 @@ export const defaultEnvBranches: { names: string[]; test?: string } = {
     test: 'test'
 };
 
+export type ConfiguredEnvBranches = typeof defaultEnvBranches;
+
 /**
  * The branches every `envBranchedWire` has: the test one gets the test
  * implementation, the others (`primary`) the primary one.
  */
-export const envBranches = () => {
-    const configured = ConfigFile.exists
-        ? ConfigFile.Instance.data.backend?.envBranches
-        : undefined;
+export const resolveEnvBranches = (configured?: ConfiguredEnvBranches) => {
     const { names, test } = configured ?? defaultEnvBranches;
     return {
         names,
@@ -23,6 +22,16 @@ export const envBranches = () => {
         custom: Boolean(configured)
     };
 };
+
+export type EnvBranches = ReturnType<typeof resolveEnvBranches>;
+
+/** The branches of the project's config. */
+export const envBranches = () =>
+    resolveEnvBranches(
+        ConfigFile.exists
+            ? ConfigFile.Instance.data.backend?.envBranches
+            : undefined
+    );
 
 /**
  * Whether generators ask for test implementations: not when the wire has
@@ -45,9 +54,9 @@ export const offersTestImplementation = () => {
  */
 export const envBranchedWireArgument = (
     testWire: string,
-    primaryWire: string
+    primaryWire: string,
+    { test, primary }: EnvBranches = envBranches()
 ) => {
-    const { test, primary } = envBranches();
     return `{\n${[
         ...(test ? [`    ${test}: ${testWire}`] : []),
         ...primary.map((name) => `    ${name}: ${primaryWire}`)

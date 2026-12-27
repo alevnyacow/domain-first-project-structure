@@ -2,10 +2,11 @@ import path from 'node:path';
 import { ConfigFile } from '../config-file';
 import { Folder } from '../file-system';
 import { ProjectRoot } from '../project-root';
+import { assertRestAdapterWired } from '../rest-adapter-wire';
+import { findRestEndpointGenerator } from '../rest-endpoint-generator-files';
 import { endpointLayout } from '../rest-endpoints';
 import { relativeImport, typeImportTarget } from '../wiring';
 import { promptEndpointPlace } from './prompt-endpoint-place';
-import { findRestEndpointGenerator } from './rest-endpoint-generator';
 import { promptEndpointHandler } from './wire-dependency';
 
 const sourceFolder = () =>
@@ -21,6 +22,7 @@ const sharedRestFolder = () => sourceFolder().subitem(['presentation', 'rest']);
 export const scaffoldNewHandlersRestEndpoint = async (
     boundedContextFolder: Folder
 ) => {
+    assertRestAdapterWired();
     const place = await promptEndpointPlace(boundedContextFolder);
     const { method } = place;
     const {
@@ -41,7 +43,7 @@ export const scaffoldNewHandlersRestEndpoint = async (
      * the handler from wired modules, otherwise it stays a placeholder.
      */
     const endpointGenerator = findRestEndpointGenerator(
-        sourceFolder().subitem(['shared-kernel'])
+        sourceFolder().subitem(['shared-kernel']).path
     );
     const handler = withWiring
         ? await promptEndpointHandler(boundedContextFolder)

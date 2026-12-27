@@ -19,7 +19,7 @@ import {
 } from './rest-layout';
 import type { UpgradeContext, UpgradeStep } from './upgrade-steps';
 
-const rootFolderOf = ({ config }: UpgradeContext) => {
+export const rootFolderOf = ({ config }: UpgradeContext) => {
     const project = config.project;
     const rootFolder =
         typeof project === 'object' && project !== null

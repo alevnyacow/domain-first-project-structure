@@ -387,6 +387,16 @@ export const moveRestEndpoint = (
     );
     if (routed !== undefined) endpointFile.update(routed);
 
+    /** The title `Add test` gives: `GET /sales/orders/:id`. */
+    const spec = new File(specOf(to.endpointFile));
+    if (moves.has(specOf(from.endpointFile)))
+        spec.update(
+            spec.data.replaceAll(
+                `'${endpointTitle(ownerPath, endpoint)}'`,
+                () => `'${endpointTitle(ownerPath, target)}'`
+            )
+        );
+
     if (moves.has(from.wireFile)) {
         const imports = projectImports(projectRoot);
         linkWire(

@@ -79,13 +79,13 @@ const handler = (
     ];
     const file = `${name}-${suffix}`;
     write(
-        `${owner(context)}/application/${kind}/${file}.ts`,
+        `${owner(context)}/application/${kind}/${name}/${file}.ts`,
         `export class ${type} {}`
     );
     write(
         `${owner(context)}/wiring/${kind}/wire-${file}.ts`,
         `import { wireClass } from '@domain-first/wire'
-import { ${type} } from '../../application/${kind}/${file}'
+import { ${type} } from '../../application/${kind}/${name}/${file}'
 export const wire${type} = wireClass(${type}, [])`
     );
 };
@@ -225,7 +225,7 @@ test('port generator wires all foreign handler kinds and isolates its test adapt
     );
     expect(read(portAdapter('stub'))).not.toContain('billing');
     expect(
-        read(`${owner('sales')}/application/ports/invoice.ts`)
+        read(`${owner('sales')}/application/ports/invoice/invoice.ts`)
     ).not.toContain('billing');
     expect(read(portWire())).toContain(
         'wireInvoiceQuery as wireBillingInvoiceQuery'
@@ -420,7 +420,7 @@ for (const [kind, scaffold] of [
         const file = `${owner('sales')}/infrastructure/${folder}/prisma/prisma-invoice-${kind}.ts`;
         write(
             file,
-            `${read(file)}\nimport type { InvoiceQuery as BillingInvoiceQuery } from '../../../../billing/application/queries/invoice-query'`
+            `${read(file)}\nimport type { InvoiceQuery as BillingInvoiceQuery } from '../../../../billing/application/queries/invoice/invoice-query'`
         );
         expect(
             lintProject(project, 'src').some(

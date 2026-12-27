@@ -72,28 +72,4 @@ export class ${naming.ClassName} extends domainType() {
                 `export * from './${kindFolderName}/${fileName}'`
             );
     }
-
-    const { testingLibrary } = ConfigFile.backend;
-
-    if (testingLibrary) {
-        folder.createFile(
-            `${fileName}.spec.ts`,
-            `
-import { describe, test, expect, beforeEach } from '${testingLibrary}'
-import { ${naming.ClassName} } from './${fileName}'
-
-let ${naming.variableName}: ${naming.ClassName}
-
-beforeEach(() => {
-    ${naming.variableName} = ${withTypes ? `${naming.ClassName}.of({})` : `new ${naming.ClassName}()`}
-})
-
-describe('${naming.withSpaces}', () => {
-    test('can be instantiated via ${withTypes ? 'of' : 'constructor'}', () => {
-        expect(${naming.variableName}).toBeDefined()
-    })
-})
-            `.trim()
-        );
-    }
 };

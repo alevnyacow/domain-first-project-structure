@@ -2,13 +2,27 @@ import z from 'zod';
 import {
     configSchema,
     domainFirstPackages,
-    isOutdatedConfig,
+    hasIntegrationTestTypes,
+    isFlatConfig,
     type ProjectConfig,
     rulesSchema
 } from './config-file';
 import { implementationLabelSchema } from './implementation-options-schema';
 import { hasDependency } from './integrations/missing-domain-first-packages';
 import { inMemoryDbWithIdStep } from './upgrade-in-memory-db';
+import {
+    integrationConfigManualStep,
+    integrationConfigStep
+} from './upgrade-integration-config';
+import {
+    moduleBarrelImportsStep,
+    moduleFoldersStep
+} from './upgrade-module-folders';
+import {
+    restAdapterManualStep,
+    restAdapterPackageStep,
+    restAdapterStep
+} from './upgrade-rest-adapter';
 import {
     openapiExtractorManualStep,
     openapiExtractorNestedStep,
@@ -22,10 +36,6 @@ import {
     svelteToUIPropsManualStep,
     svelteToUIPropsStep
 } from './upgrade-svelte';
-import {
-    useCaseBarrelImportsStep,
-    useCaseFoldersStep
-} from './upgrade-use-cases';
 
 type Draft = Record<string, unknown>;
 
@@ -79,7 +89,7 @@ const sectionsStep: UpgradeStep = {
     id: 'config-sections',
     kind: 'required',
     title: 'Split the config into project, backend and frontend sections',
-    detect: ({ config }) => isOutdatedConfig(config),
+    detect: ({ config }) => isFlatConfig(config),
     plan: ({ config }) => {
         const flat = flatConfigSchema.parse(config);
         const backend = [
@@ -194,6 +204,26 @@ const persistenceStep: UpgradeStep = {
     }
 };
 
+/** Specs are added by df-refactor on request, not by the type. */
+const integrationTestTypesStep: UpgradeStep = {
+    id: 'integration-test-types',
+    kind: 'required',
+    title: 'Remove the implementation types that got integration specs',
+    detect: ({ config }) => hasIntegrationTestTypes(config),
+    plan: () => [
+        'backend.implementations.integrationTests is removed: df-refactor → Add test adds specs',
+        'Existing specs stay as they are'
+    ],
+    apply: ({ config }) => {
+        const { implementations, ...backend } = record(config.backend);
+        const { integrationTests: _, ...kinds } = record(implementations);
+        config.backend = {
+            ...backend,
+            ...(Object.keys(kinds).length ? { implementations: kinds } : {})
+        };
+    }
+};
+
 /**
  * Upgrade steps in the order they run. Each detects by the project's shape
  * whether it applies, so the command can run any number of times.
@@ -202,12 +232,18 @@ export const upgradeSteps: UpgradeStep[] = [
     sectionsStep,
     frameworkStep,
     persistenceStep,
+    integrationTestTypesStep,
     restRootControllerStep,
+    restAdapterStep,
+    restAdapterManualStep,
+    restAdapterPackageStep,
     openapiExtractorRootStep,
     openapiExtractorNestedStep,
     openapiExtractorManualStep,
-    useCaseFoldersStep,
-    useCaseBarrelImportsStep,
+    moduleFoldersStep,
+    moduleBarrelImportsStep,
+    integrationConfigStep,
+    integrationConfigManualStep,
     inMemoryDbWithIdStep,
     svelteSwaggerPageStep,
     svelteSwaggerPackagesStep,

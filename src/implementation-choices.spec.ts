@@ -69,7 +69,7 @@ test('repository custom labels persist only when the run is saved and appear in 
             'Repository implementation:',
             'repositories'
         )
-    ).toEqual({ label: 'mongo', saveForFutureUse: true, entered: true });
+    ).toEqual({ label: 'mongo', saveForFutureUse: true });
     expect(rstest.mocked(select).mock.calls[0][0].choices).toEqual([
         {
             name: 'Enter implementation type and save for future use',
@@ -99,7 +99,7 @@ test('repository custom labels persist only when the run is saved and appear in 
             'Repository implementation:',
             'repositories'
         )
-    ).toEqual({ label: 'mongo', saveForFutureUse: true, entered: false });
+    ).toEqual({ label: 'mongo', saveForFutureUse: true });
     expect(rstest.mocked(select).mock.calls[1][0].default).toBe('mongo');
     expect(input).toHaveBeenCalledTimes(1);
 });
@@ -278,8 +278,7 @@ for (const kind of implementationKinds) {
                 })
             ).toEqual({
                 label: 'temporary',
-                saveForFutureUse: false,
-                entered: true
+                saveForFutureUse: false
             });
             writePendingChanges();
             expect(

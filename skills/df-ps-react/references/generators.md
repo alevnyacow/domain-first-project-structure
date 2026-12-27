@@ -49,7 +49,7 @@ No Storybook prompt: UI-kit and widget UI stories follow the config.
 
 ## Story templates
 
-Only for recreating a **missing** story (`df-ps-scaffold`, rule 2, exception 4).
+Only for recreating a **missing** story (`df-ps-scaffold`, rule 2, exception 3).
 
 UI-kit, at `…/react/ui-kit/n/n.stories.tsx`:
 

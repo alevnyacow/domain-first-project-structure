@@ -74,7 +74,7 @@ const query = {
     implementation: { type: 'prisma' }
 };
 const queryFile =
-    'src/bounded-contexts/sales/application/queries/orders-query.ts';
+    'src/bounded-contexts/sales/application/queries/orders/orders-query.ts';
 const adapterFile =
     'src/bounded-contexts/sales/infrastructure/queries/prisma/prisma-orders-query.ts';
 beforeEach(() => {
@@ -372,8 +372,8 @@ test('bounded contexts nest in folders like React pages, and stay isolated', asy
 
     // Only cross-context adapters reach a neighbor, nested or not
     write(
-        'src/bounded-contexts/commerce/payments/application/queries/peek-query.ts',
-        "import { InvoiceQuery } from '../../../orders/application/queries/invoice-query'\nexport abstract class PeekQuery { query?: InvoiceQuery }"
+        'src/bounded-contexts/commerce/payments/application/queries/peek/peek-query.ts',
+        "import { InvoiceQuery } from '../../../orders/application/queries/invoice/invoice-query'\nexport abstract class PeekQuery { query?: InvoiceQuery }"
     );
     expect(
         lintProject(project, 'src').filter(
@@ -914,7 +914,7 @@ test('backend moves and entity creation use stable unit IDs and preserve aggrega
 
 test('machine errors have stable codes and do not expose stack traces', () => {
     expect(agentError(new Error('example'))).toEqual({
-        schemaVersion: 1,
+        schemaVersion: 2,
         ok: false,
         error: { code: 'OPERATION_FAILED', message: 'example' }
     });
@@ -1443,7 +1443,7 @@ test('the helper menu has known implementation types and no manual entry', async
     expect(exists(`${helpers}/stripe/mappers/stripe-order.ts`)).toBe(true);
 });
 
-test('only modules without infrastructure get unit specs', async () => {
+test('df-scaffold never creates specs', async () => {
     ConfigFile.write({
         ...ConfigFile.Instance.data,
         backend: { ...ConfigFile.backend, testingLibrary: 'vitest' }
@@ -1496,15 +1496,7 @@ test('only modules without infrastructure get unit specs', async () => {
             ...result.files.created.filter((file) => file.endsWith('.spec.ts'))
         );
     }
-    const sales = 'src/bounded-contexts/sales';
-    expect(specs.sort()).toEqual([
-        `${sales}/application/services/checkout-application-service.spec.ts`,
-        `${sales}/application/use-cases/place-order/place-order-use-case.spec.ts`,
-        `${sales}/domain/aggregates/order/order.aggregate-root.spec.ts`,
-        `${sales}/domain/services/pricing-domain-service.spec.ts`,
-        `${sales}/domain/value-objects/money.value-object.spec.ts`,
-        `${sales}/presentation/services/formatting-presentation-service.spec.ts`
-    ]);
+    expect(specs).toEqual([]);
 });
 
 test('df-scaffold only creates modules: changes to existing ones belong to df-refactor', async () => {

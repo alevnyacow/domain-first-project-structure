@@ -17,8 +17,8 @@ import {
     writePendingChanges
 } from './file-system';
 import { lintProject } from './project-lint';
+import { moduleFoldersStep } from './upgrade-module-folders';
 import { planUpgrade } from './upgrade-steps';
-import { useCaseFoldersStep } from './upgrade-use-cases';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'df-upgrade-use-cases-'));
 let project: string;
@@ -92,10 +92,10 @@ test('use cases of 9.x move to folders and every import follows', async () => {
     );
 
     const { planned, changed } = await planUpgrade(config, () => true, [
-        useCaseFoldersStep
+        moduleFoldersStep
     ]);
     expect(changed).toBe(true);
-    expect(planned.map(({ step }) => step.id)).toEqual(['use-case-folders']);
+    expect(planned.map(({ step }) => step.id)).toEqual(['module-folders']);
     expect(planned[0].changes).toContain(
         `${folder}/pay-use-case.ts → ${folder}/pay/pay-use-case.ts`
     );
@@ -136,7 +136,7 @@ test('use cases of 9.x move to folders and every import follows', async () => {
     // The optional step: imports of the context's own use cases
     const barrels = await upgrade();
     expect(barrels.planned.map(({ step }) => step.id)).toEqual([
-        'use-case-barrel-imports'
+        'module-barrel-imports'
     ]);
     expect(barrels.planned[0].changes).toHaveLength(1);
     writePendingChanges();
@@ -299,13 +299,9 @@ test('a generated use case is a folder that moves and is deleted whole', async (
     });
     expect(result.files.created).toEqual([
         `${folder}/pay/index.ts`,
-        `${folder}/pay/pay-use-case.spec.ts`,
         `${folder}/pay/pay-use-case.ts`,
         `${sales}/wiring/use-cases/wire-pay-use-case.ts`
     ]);
-    expect(read(`${folder}/pay/pay-use-case.spec.ts`)).toContain(
-        "'../../../wiring/use-cases/wire-pay-use-case'"
-    );
     // Its own files are one module for the dependency rules
     write(`${folder}/pay/steps.ts`, 'export const steps = []');
     write(
@@ -350,4 +346,112 @@ test('a generated use case is a folder that moves and is deleted whole', async (
     );
     await executeAgentRequest('df-refactor', remove);
     expect(exists(folder)).toBe(false);
+});
+
+test('commands, queries, ports, application and domain services of 10.x move to folders, the Shared Kernel included', async () => {
+    const application = `${sales}/application`;
+    const shared = 'src/shared-kernel';
+    write(
+        `${application}/queries/orders-query.ts`,
+        'export class OrdersQuery {}'
+    );
+    write(
+        `${application}/queries/orders-query.spec.ts`,
+        "import { wireOrdersQuery } from '../../wiring/queries/wire-orders-query'"
+    );
+    write(
+        `${application}/commands/pay-command.ts`,
+        'export class PayCommand {}'
+    );
+    write(
+        `${application}/ports/payments.ts`,
+        'export abstract class Payments {}'
+    );
+    write(
+        `${sales}/domain/services/pricing-domain-service.ts`,
+        "import { Order } from '../aggregates/order'\nexport class PricingDomainService {}"
+    );
+    write(
+        `${sales}/domain/services/pricing-domain-service.spec.ts`,
+        "import { PricingDomainService } from './pricing-domain-service'"
+    );
+    write(`${sales}/domain/aggregates/order/index.ts`, '');
+    // Not a domain service: stays where it is
+    write(`${sales}/domain/services/rounding.ts`, 'export const digits = 2');
+    write(
+        `${application}/use-cases/pay/pay-use-case.ts`,
+        "import type { PricingDomainService } from '../../../domain/services/pricing-domain-service'\nexport class PayUseCase {}"
+    );
+    write(
+        `${application}/use-cases/pay/index.ts`,
+        "export * from './pay-use-case'"
+    );
+    // Not a port: stays where it is
+    write(`${application}/ports/types.ts`, 'export type Money = number');
+    write(`${shared}/application/ports/clock.ts`, 'export interface Clock {}');
+    write(`${shared}/wiring/application-ports/wire-clock.ts`, '');
+    const service = `${application}/services/checkout`;
+    write(
+        `${service}-application-service.ts`,
+        "import type { OrdersQuery } from '../queries/orders-query'\nimport type { Clock } from '../../../../shared-kernel/application/ports/clock'\nexport class CheckoutApplicationService {}"
+    );
+    write(
+        `${sales}/infrastructure/queries/prisma/prisma-orders-query.ts`,
+        "import { OrdersQuery } from '../../../application/queries/orders-query'"
+    );
+    const entity = {
+        operation: 'entity',
+        context: 'sales',
+        name: 'line'
+    };
+    await expect(
+        executeAgentRequest('df-scaffold', entity)
+    ).rejects.toMatchObject({ code: 'UPGRADE_REQUIRED' });
+
+    expect((await upgrade()).planned.map(({ step }) => step.id)).toEqual([
+        'module-folders',
+        'module-barrel-imports'
+    ]);
+    writePendingChanges();
+    expect(exists(`${application}/queries/orders-query.ts`)).toBe(false);
+    expect(read(`${application}/queries/orders/index.ts`)).toBe(
+        "export * from './orders-query'"
+    );
+    expect(read(`${application}/queries/orders/orders-query.spec.ts`)).toBe(
+        "import { wireOrdersQuery } from '../../../wiring/queries/wire-orders-query'"
+    );
+    expect(read(`${application}/ports/payments/index.ts`)).toBe(
+        "export * from './payments'"
+    );
+    expect(exists(`${application}/ports/types.ts`)).toBe(true);
+    const pricing = `${sales}/domain/services/pricing`;
+    expect(exists(`${sales}/domain/services/pricing-domain-service.ts`)).toBe(
+        false
+    );
+    expect(read(`${pricing}/pricing-domain-service.ts`)).toContain(
+        "from '../../aggregates/order'"
+    );
+    expect(read(`${pricing}/index.ts`)).toBe(
+        "export * from './pricing-domain-service'"
+    );
+    expect(exists(`${pricing}/pricing-domain-service.spec.ts`)).toBe(true);
+    expect(exists(`${sales}/domain/services/rounding.ts`)).toBe(true);
+    expect(read(`${application}/use-cases/pay/pay-use-case.ts`)).toContain(
+        "from '../../../domain/services/pricing'"
+    );
+    expect(exists(`${shared}/application/ports/clock/clock.ts`)).toBe(true);
+    expect(
+        read(`${service}/checkout-application-service.ts`)
+            .split('\n')
+            .slice(0, 2)
+    ).toEqual([
+        "import type { OrdersQuery } from '../../queries/orders'",
+        "import type { Clock } from '../../../../../shared-kernel/application/ports/clock'"
+    ]);
+    expect(
+        read(`${sales}/infrastructure/queries/prisma/prisma-orders-query.ts`)
+    ).toBe("import { OrdersQuery } from '../../../application/queries/orders'");
+    expect(lintProject(project, 'src')).toEqual([]);
+    expect((await upgrade()).planned).toEqual([]);
+    await executeAgentRequest('df-scaffold', entity);
 });

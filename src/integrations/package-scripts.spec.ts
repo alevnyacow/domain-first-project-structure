@@ -85,9 +85,12 @@ test('describes only selected scripts under their final names', () => {
     expect(
         describeScripts(
             { test: 'test:unit' },
-            { test: 'run unit tests', 'test:coverage': 'run coverage' }
+            {
+                test: 'run specs in the test environment',
+                'test:coverage': 'run coverage'
+            }
         )
-    ).toEqual(['npm run test:unit — run unit tests']);
+    ).toEqual(['npm run test:unit — run specs in the test environment']);
 });
 
 test('script paths follow rootFolder, including nested folders and spaces', () => {

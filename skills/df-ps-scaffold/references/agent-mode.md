@@ -13,7 +13,7 @@ npx df-react --describe
 npx df-integration --describe
 ```
 
-Each command returns one JSON document with `schemaVersion: 1`, `requestSchema` and the project inventory. Use the schema from the installed version instead of guessing fields. Read `--describe` first. If the installed CLI doesn't support these flags, ask the owner to upgrade the package; don't upgrade it yourself. Without a config it still describes the protocol; ask the owner to initialize missing sections.
+Each command returns one JSON document with `schemaVersion: 2`, `requestSchema` and the project inventory. Use the schema from the installed version instead of guessing fields. Read `--describe` first. If the installed CLI doesn't support these flags, ask the owner to upgrade the package; don't upgrade it yourself. Without a config it still describes the protocol; ask the owner to initialize missing sections.
 
 - `project.contexts[].name`: a bounded context or the reserved `shared-kernel` context.
 - `modules[].id`: qualified dependency ID, e.g. `shared-kernel:PrismaInfrastructureService` or `billing:InvoiceQuery`.
@@ -39,7 +39,7 @@ npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 
 - `dryRun: true` returns the proposed changes without writing anything. Discovery and dry runs are read-only and can be used while preparing a plan.
 - `overwrite: true` explicitly permits replacing changed existing generated files. Use it only for overwrites covered by the approved plan. Never add it merely to bypass an `OVERWRITE_REQUIRED` error; inspect the listed paths first. Identical generated file contents need no overwrite flag.
-- `implementation` / `testImplementation`: `{ "type": "prisma", "save": false }`. `save` defaults to false; true remembers an ordinary type in the appropriate backend implementation choices. A newly entered primary type takes `integrationTests` with the Testcontainers integration (default true; see agent-operations.md). A missing `testImplementation` means no separate test implementation.
+- `implementation` / `testImplementation`: `{ "type": "prisma", "save": false }`. `save` defaults to false; true remembers an ordinary type in the appropriate backend implementation choices. A missing `testImplementation` means no separate test implementation.
 - `dependencies`: implementation/class name → array of qualified module IDs. Omitted entries keep the generator's checked suggestions; `[]` explicitly selects none when that selection applies. When wiring is off or no candidates exist, omit the group; see the [dependency conditions](agent-operations.md#dependency-keys-and-system-implementations). Every supplied dependency group must apply to the operation. Different primary/test implementations have independent lists.
 - Aggregate repositories require `withRepository: true` and an `implementation`. Without it, aggregate creation makes no repository.
 - New implementations use a `contract` ID and, with a branched wire, an explicit `environments` array. `df-refactor` requests: moves use a `module` unit ID and optional `targetContext`, `aggregate` and `name` (an endpoint ID and `controller`, `method`, `path`); `delete` a `module` unit or endpoint ID; `wire-dependency` a wiring target ID in `module` plus its `dependencies` entry.
@@ -68,6 +68,7 @@ Compare the reported changes with the approved plan, then implement the generate
 | `INVALID_CHOICE`, `INVALID_IMPLEMENTATION` | Refresh discovery and check eligibility, disabled/duplicate types and cross-context restrictions. Do not bypass rules with manual wiring/imports. |
 | `UNUSED_PARAMETERS` | Check the class key, wiring availability and integration conditions. Omit genuinely inapplicable fields; do not drop an intended dependency merely to make a request pass. |
 | `CONTEXT_NOT_FOUND`, `TARGET_NOT_FOUND`, `REST_NOT_CONFIGURED` | Create the required context, aggregate, namespace, contract, handler or integration first if that work is authorized; otherwise report the missing prerequisite. A dry run of a prerequisite does not create it. |
+| `TARGET_NOT_AVAILABLE` | The endpoint can't get a spec; the message says why. Finish the prerequisite (usually its handler) if the plan covers it, or report it. |
 | `OVERWRITE_REQUIRED` | Preview and inspect the listed paths. Use `overwrite: true` only for replacements already within the approved plan; obtain any required plan change first. |
 | `MOVE_NOT_ALLOWED` | Review the boundary violations and change the design or move prerequisites first. Do not perform the move by hand. |
 | `DELETE_NOT_ALLOWED` | `details.usedBy` lists `[file, import]` pairs still using the module. Remove those uses first if the plan covers it, or report them; never delete the files by hand. |

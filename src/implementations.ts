@@ -17,6 +17,7 @@ import {
     usesInMemoryDb,
     wireInMemoryDb
 } from './in-memory-db';
+import { moduleFolder } from './module-layout';
 import { UnknownFormatNaming } from './unknown-format-naming';
 import type { CustomWiring } from './use-cases/wire-dependency';
 
@@ -190,13 +191,12 @@ export class ${className} implements ${ContractName} {
         }
         case 'command':
         case 'query': {
-            const folderName = unit.kind === 'command' ? 'commands' : 'queries';
             const file = implementationFolder.createFile(
                 fileName,
                 handlerImplementation(
                     ContractName,
                     className,
-                    `../../../application/${folderName}/${naming.fileName}-${unit.kind}`
+                    `../../../${moduleFolder(unit.kind, naming.fileName)}`
                 )
             );
             if (inMemoryDb) {
@@ -208,7 +208,7 @@ export class ${className} implements ${ContractName} {
             const file = implementationFolder.createFile(
                 fileName,
                 `
-import { ${ContractName} } from '../../../application/ports/${naming.fileName}'
+import { ${ContractName} } from '../../../${moduleFolder('port', naming.fileName)}'
 
 export class ${className} extends ${ContractName} {
 

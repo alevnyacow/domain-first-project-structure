@@ -89,6 +89,7 @@ All settings and saved implementation types live in `domain-first.project-struct
                 "shared-kernel": true,
                 "layers": true,
                 "dependencies": true,
+                "module-folders": true,
                 "react": true,
                 "clock": true,
                 "config": true
@@ -249,24 +250,21 @@ src/bounded-contexts/sales/presentation/rest/orders/recent/GET.ts   // GET /sale
 
 For the context itself, pick the context-root controller **(root) — /social-networks**. It lives in `presentation/rest/(root)/`, a folder that is not part of the route: an empty path and `get` give `GET /social-networks` in `src/bounded-contexts/social-networks/presentation/rest/(root)/GET.ts` (`SocialNetworksGetEndpoint`), path `:id` gives `GET /social-networks/:id`, and path `from-scratch` with `post` gives `POST /social-networks/from-scratch`. A route belongs to one controller, so `(root)/from-scratch` and a controller `from-scratch` exclude each other. Projects with context-root endpoints of 8.5 move them with `npx df-upgrade`.
 
-Every endpoint uses the one endpoint generator of the project, `RestEndpointGeneratorPresentationService` in `src/shared-kernel/presentation/services/`. Initialization scaffolds it as a regular Shared Kernel presentation service (class, spec and wire):
+Every endpoint uses the one endpoint generator of the project, `RestEndpointGeneratorPresentationService` in `src/shared-kernel/presentation/services/`. Initialization scaffolds it as a regular Shared Kernel presentation service (class and wire):
 
 ```ts
-/**
- * The adapter of your HTTP framework.
- */
-const adapter = undefined as unknown as Adapter<any[], any>
-
 export class RestEndpointGeneratorPresentationService {
+    constructor(private readonly adapter: Adapter<any[], any>) {}
+
     get withoutGuards(): EndpointGenerator {
         return createEndpoint({
             errors: [invalidRequest()]
-        })(adapter) as EndpointGenerator
+        })(this.adapter) as EndpointGenerator
     }
 }
 ```
 
-Set the module-level `adapter` constant above the class to the adapter of your HTTP framework; the class uses it through closure. If you connected the Next adapter, the file imports `nextAdapter` from `@domain-first/handlers-next` instead, with nothing to set, and `app/api/[...path]/route.ts` (`src/app/…` when that folder exists) serves the endpoints with `nextEndpoints`. With wiring, the route serves `restHandlers`, so every new endpoint works without touching it; before the first endpoint the route doesn't compile, and the CLI says so. Each generating method is a getter returning `EndpointGenerator`: add one per kind of endpoint (for example `withAuth`, with its `context` and error mappings). Keep `invalidRequest()` of `@domain-first/handlers-rest` there for invalid requests (`400`) and add your own mappings: `errors: [httpError(MyError, 404), invalidRequest()]`. A new endpoint calls `this.endpointGenerator(...)` and doesn't compile on purpose: choose the getter yourself in its `get handle()`, e.g. `this.endpointGenerator.withoutGuards(...)`.
+Its adapter comes from `src/shared-kernel/wiring/presentation-services/wire-rest-adapter.ts`: `mockAdapter` in the test environment, so endpoints are tested without a server, and the adapter of your HTTP framework in the others. Replace the `adapter` placeholder there with yours. (Without wiring, the adapter is a constant above the class.) If you connected the Next adapter, `nextAdapter` from `@domain-first/handlers-next` is already in place, and `app/api/[...path]/route.ts` (`src/app/…` when that folder exists) serves the endpoints with `nextEndpoints`. With wiring, the route serves `restHandlers`, so every new endpoint works without touching it; before the first endpoint the route doesn't compile, and the CLI says so. Each generating method is a getter returning `EndpointGenerator`: add one per kind of endpoint (for example `withAuth`, with its `context` and error mappings). Keep `invalidRequest()` of `@domain-first/handlers-rest` there for invalid requests (`400`) and add your own mappings: `errors: [httpError(MyError, 404), invalidRequest()]`. A new endpoint calls `this.endpointGenerator(...)` and doesn't compile on purpose: choose the getter yourself in its `get handle()`, e.g. `this.endpointGenerator.withoutGuards(...)`.
 
 With wiring, the endpoint takes the generator and a handler you pick from the context's queries, commands and use cases, and all endpoints are collected as `restHandlers` in `src/presentation/rest/index.ts`. Connect them to your HTTP server.
 
@@ -298,7 +296,34 @@ Run `npx df-integration` to configure one or several of the REST endpoint genera
 
 The endpoint generator and the in-memory DB are what `df-init` scaffolds; as integrations they add them later or restore missing files, and never overwrite existing ones.
 
-With Testcontainers, the CLI asks which implementation types get integration tests (`prisma` or `drizzle` yes, `stripe` probably not). From then on, each new implementation of such a type, like `PrismaOrdersQuery`, gets a spec in `specs/integration/` that builds it through its wire and runs against PostgreSQL in a container; an infrastructure service gets one when you ask. Unit specs stay with the domain model, services and use cases.
+### How to test
+
+A module has one spec next to it, and the command picks the environment: `npm test` runs it on test implementations (the in-memory DB, stubs), `npm run test:integration` runs the same spec on development ones, against PostgreSQL in a container. Specs of the domain model and of REST endpoints run only with `npm test`: they don't depend on the environment.
+
+Specs are not generated with modules. Run `npx df-refactor`, pick the context, choose **Add test** and check the modules: aggregates, entities, value objects, services, use cases, repositories, commands, queries, ports and REST endpoints. The spec wires the module and leaves the behavior to you. One that can't run on test implementations is skipped by `npm test`.
+
+The spec of an endpoint checks only the translation between HTTP and the handler. The generator with its guards and errors is real, and the logic of the use case, command or query is replaced. You fill three tables, each row is a test:
+
+```ts
+/** A request the endpoint accepts: { pathParams, queryParams, headers, cookies, body }. */
+const acceptableRequest: MockRestAdapterInput = { pathParams: { id: '42' }, body: { sum: '10' } }
+
+/** What the endpoint gets → what PayUseCase is called with. */
+const inputs: [request: MockRestAdapterInput, input: Input][] = [
+    [acceptableRequest, { orderId: '42', amount: 10 }]
+]
+
+/** Requests refused before PayUseCase is called, by validation or guards → what the endpoint answers. */
+const rejections: [request: MockRestAdapterInput, response: Partial<MockRestAdapterOutput>][] = [
+    [{ ...acceptableRequest, body: {} }, { statusCode: 400 }]
+]
+
+/** What PayUseCase returns → what the endpoint answers to `acceptableRequest`. */
+const responses: [output: Output, response: Partial<MockRestAdapterOutput>][] = [
+    [{ success: true, result: { status: 'paid' } }, { statusCode: 200, body: { state: 'paid' } }],
+    [{ success: false, error: new OrderNotFound() }, { statusCode: 404 }]
+]
+```
 
 ### How to check the rules
 
@@ -312,7 +337,7 @@ It reports what breaks the Domain-First rules: forbidden imports between bounded
 
 - Kinds in `backend.rules.dependencies` (as keys and in lists): `repositories`, `domain-services`, `application-ports`, `application-services`, `use-cases`, `commands`, `queries`, `infrastructure-services`, `presentation-services`.
 - A kind's value: a list that replaces its defaults, or `{ "add": [...], "remove": [...] }`.
-- Checks in `backend.rules.lint`: `context-isolation`, `shared-kernel`, `layers`, `dependencies`, `react`, `svelte`, `clock`, `config`.
+- Checks in `backend.rules.lint`: `context-isolation`, `shared-kernel`, `layers`, `dependencies`, `module-folders`, `react`, `svelte`, `clock`, `config`.
 
 Defaults and details: [Dependency rules](API.md#dependency-rules), [`df-lint`](API.md#df-lint).
 
@@ -355,11 +380,11 @@ npx df-upgrade --dry-run   # review the plan
 npx df-upgrade
 ```
 
-It finds what the project needs, shows every change and applies them together after one confirmation; `--yes` skips the question. Until then, the other commands, `df-lint` included, refuse a config of an earlier major version, and generating a use case and moving or deleting modules stop in contexts whose use cases are still in the 9.x layout. Running it again prints `Everything is up to date.`
+It finds what the project needs, shows every change and applies them together after one confirmation; `--yes` skips the question. Until then, the other commands, `df-lint` included, refuse a config of an earlier major version, and `df-scaffold` and `df-refactor` stop while these modules are still in the layout of 10.x or earlier. Running it again prints `Everything is up to date.`
 
 From 7.x it splits the config into `project`, `backend` and `frontend`, records `frontend.react.framework` explicitly (`next` when `next` is in `package.json`, otherwise `react`), and moves `defaultPersistenceLayerImplementation` to the first saved primary type of repositories, commands and queries.
 
-From 9.x it moves every use case into its own folder, `application/use-cases/create-reminder/` with the use case, its spec and an `index.ts`, and rewrites the imports of it across the project. An optional step makes the files of the same context import a use case from its folder, as newly generated code does.
+From 10.x and earlier it moves every use case, command, query, port, application service and domain service into its own folder, like `application/queries/reminders/` with the query, its spec and an `index.ts`, and rewrites the imports of it across the project. With `wire`, the endpoint generator gets its adapter through its wire; your guards and dependencies stay, and a generator it can't change safely is left to you with instructions. Optional steps make the files of the same context import a module from its folder, as newly generated code does, and let `npm run test:integration` run the specs next to modules. Written specs are never deleted.
 
 Then update the agent skills with `npx df-skills`.
 

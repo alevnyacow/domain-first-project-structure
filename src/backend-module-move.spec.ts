@@ -27,16 +27,16 @@ afterEach(() => discardPendingChanges());
 const generated: Record<string, string> = {
     'bounded-contexts/billing/domain/value-objects/invoice-number.value-object.ts':
         "import { domainType } from '@domain-first/types'\n\nexport class InvoiceNumber extends domainType() {\n\n}",
-    'bounded-contexts/sales/application/ports/payment-gateway.ts':
+    'bounded-contexts/sales/application/ports/payment-gateway/payment-gateway.ts':
         'export abstract class PaymentGateway {\n\n}',
-    'bounded-contexts/sales/application/queries/order-summary-query.spec.ts':
-        "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type OrderSummaryQuery } from './order-summary-query'\nimport { wireOrderSummaryQuery } from '../../wiring/queries/wire-order-summary-query'\n\nlet orderSummaryQuery: OrderSummaryQuery\n\nbeforeEach(() => {\n    orderSummaryQuery = wireOrderSummaryQuery()\n})\n\ndescribe('order summary query', () => {\n    test('can be wired', () => {\n        expect(orderSummaryQuery).toBeDefined()\n    })\n})",
-    'bounded-contexts/sales/application/queries/order-summary-query.ts':
+    'bounded-contexts/sales/application/queries/order-summary/order-summary-query.spec.ts':
+        "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type OrderSummaryQuery } from './order-summary-query'\nimport { wireOrderSummaryQuery } from '../../../wiring/queries/wire-order-summary-query'\n\nlet orderSummaryQuery: OrderSummaryQuery\n\nbeforeEach(() => {\n    orderSummaryQuery = wireOrderSummaryQuery()\n})\n\ndescribe('order summary query', () => {\n    test('can be wired', () => {\n        expect(orderSummaryQuery).toBeDefined()\n    })\n})",
+    'bounded-contexts/sales/application/queries/order-summary/order-summary-query.ts':
         "import type { Handler } from '@domain-first/handlers'\n\nexport abstract class OrderSummaryQuery {\n    static inputSchema = {}\n    static outputSchema = {}\n\n    abstract handle: Handler<typeof OrderSummaryQuery.inputSchema, typeof OrderSummaryQuery.outputSchema>\n}",
     'bounded-contexts/sales/application/use-cases/place-order/place-order-use-case.spec.ts':
         "import { describe, test, expect, beforeEach } from 'vitest'\nimport { type PlaceOrderUseCase } from './place-order-use-case'\nimport { wirePlaceOrderUseCase } from '../../../wiring/use-cases/wire-place-order-use-case'\n\nlet placeOrderUseCase: PlaceOrderUseCase\n\nbeforeEach(() => {\n    placeOrderUseCase = wirePlaceOrderUseCase()\n})\n\ndescribe('place order use case', () => {\n    test('can be wired', () => {\n        expect(placeOrderUseCase).toBeDefined()\n    })\n})",
     'bounded-contexts/sales/application/use-cases/place-order/place-order-use-case.ts':
-        "import { defineHandler } from '@domain-first/handlers'\nimport type { OrderRepository } from '../../../domain/aggregates/order/order-repository'\nimport type { PricingDomainService } from '../../../domain/services/pricing-domain-service'\nimport type { PaymentGateway } from '../../ports/payment-gateway'\nimport type { OrderSummaryQuery } from '../../queries/order-summary-query'\nimport type { MarkOrderPaidCommand } from '../../commands/mark-order-paid-command'\n\nexport class PlaceOrderUseCase {\n    constructor(\n        private readonly orderRepository: OrderRepository,\n        private readonly pricingDomainService: PricingDomainService,\n        private readonly paymentGateway: PaymentGateway,\n        private readonly orderSummaryQuery: OrderSummaryQuery,\n        private readonly markOrderPaidCommand: MarkOrderPaidCommand\n    ) {}\n\n    static inputSchema = {}\n    static outputSchema = {}\n\n    handle = defineHandler({\n        inputSchema: PlaceOrderUseCase.inputSchema,\n        outputSchema: PlaceOrderUseCase.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
+        "import { defineHandler } from '@domain-first/handlers'\nimport type { OrderRepository } from '../../../domain/aggregates/order/order-repository'\nimport type { PricingDomainService } from '../../../domain/services/pricing/pricing-domain-service'\nimport type { PaymentGateway } from '../../ports/payment-gateway/payment-gateway'\nimport type { OrderSummaryQuery } from '../../queries/order-summary/order-summary-query'\nimport type { MarkOrderPaidCommand } from '../../commands/mark-order-paid/mark-order-paid-command'\n\nexport class PlaceOrderUseCase {\n    constructor(\n        private readonly orderRepository: OrderRepository,\n        private readonly pricingDomainService: PricingDomainService,\n        private readonly paymentGateway: PaymentGateway,\n        private readonly orderSummaryQuery: OrderSummaryQuery,\n        private readonly markOrderPaidCommand: MarkOrderPaidCommand\n    ) {}\n\n    static inputSchema = {}\n    static outputSchema = {}\n\n    handle = defineHandler({\n        inputSchema: PlaceOrderUseCase.inputSchema,\n        outputSchema: PlaceOrderUseCase.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
     'bounded-contexts/sales/domain/aggregates/order/entities/order-line.entity.ts':
         "import { domainType } from '@domain-first/types'\n\nexport class OrderLine extends domainType() {\n\n}",
     'bounded-contexts/sales/domain/aggregates/order/index.ts':
@@ -47,18 +47,18 @@ const generated: Record<string, string> = {
         "import { describe, test, expect, beforeEach } from 'vitest'\nimport { Order } from './order.aggregate-root'\n\nlet order: Order\n\nbeforeEach(() => {\n    order = Order.of({})\n})\n\ndescribe('order', () => {\n    test('can be instantiated via of', () => {\n        expect(order).toBeDefined()\n    })\n})",
     'bounded-contexts/sales/domain/aggregates/order/order.aggregate-root.ts':
         "import { domainType } from '@domain-first/types'\n\nexport class Order extends domainType() {\n\n}",
-    'bounded-contexts/sales/domain/services/pricing-domain-service.ts':
-        "import { Order, OrderLine } from '../aggregates/order'\n\nexport class PricingDomainService {\n    total = (order: Order, lines: OrderLine[]) => lines.length\n}\n",
+    'bounded-contexts/sales/domain/services/pricing/pricing-domain-service.ts':
+        "import { Order, OrderLine } from '../../aggregates/order'\n\nexport class PricingDomainService {\n    total = (order: Order, lines: OrderLine[]) => lines.length\n}\n",
     'bounded-contexts/sales/domain/value-objects/money.value-object.ts':
         "import { domainType } from '@domain-first/types'\n\nexport class Money extends domainType() {\n\n}",
     'bounded-contexts/sales/infrastructure/application-adapters/api/api-payment-gateway.ts':
-        "import { PaymentGateway } from '../../../application/ports/payment-gateway'\n\nexport class ApiPaymentGateway extends PaymentGateway {\n\n}",
+        "import { PaymentGateway } from '../../../application/ports/payment-gateway/payment-gateway'\n\nexport class ApiPaymentGateway extends PaymentGateway {\n\n}",
     'bounded-contexts/sales/infrastructure/application-adapters/mock/mock-payment-gateway.ts':
-        "import { PaymentGateway } from '../../../application/ports/payment-gateway'\n\nexport class MockPaymentGateway extends PaymentGateway {\n\n}",
+        "import { PaymentGateway } from '../../../application/ports/payment-gateway/payment-gateway'\n\nexport class MockPaymentGateway extends PaymentGateway {\n\n}",
     'bounded-contexts/sales/infrastructure/queries/in-memory/in-memory-order-summary-query.ts':
-        "import { defineHandler } from '@domain-first/handlers'\nimport { OrderSummaryQuery } from '../../../application/queries/order-summary-query'\nimport type { InMemoryDbInfrastructureService } from '../../../../../shared-kernel/infrastructure/services/in-memory-db-infrastructure-service'\n\nexport class InMemoryOrderSummaryQuery extends OrderSummaryQuery {\n    constructor(private readonly inMemoryDbInfrastructureService: InMemoryDbInfrastructureService) {\n        super()\n    }\n\n    handle = defineHandler({\n        inputSchema: OrderSummaryQuery.inputSchema,\n        outputSchema: OrderSummaryQuery.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
+        "import { defineHandler } from '@domain-first/handlers'\nimport { OrderSummaryQuery } from '../../../application/queries/order-summary/order-summary-query'\nimport type { InMemoryDbInfrastructureService } from '../../../../../shared-kernel/infrastructure/services/in-memory-db-infrastructure-service'\n\nexport class InMemoryOrderSummaryQuery extends OrderSummaryQuery {\n    constructor(private readonly inMemoryDbInfrastructureService: InMemoryDbInfrastructureService) {\n        super()\n    }\n\n    handle = defineHandler({\n        inputSchema: OrderSummaryQuery.inputSchema,\n        outputSchema: OrderSummaryQuery.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
     'bounded-contexts/sales/infrastructure/queries/prisma/prisma-order-summary-query.ts':
-        "import { defineHandler } from '@domain-first/handlers'\nimport { OrderSummaryQuery } from '../../../application/queries/order-summary-query'\n\nexport class PrismaOrderSummaryQuery extends OrderSummaryQuery {\n    constructor() {\n        super()\n    }\n\n    handle = defineHandler({\n        inputSchema: OrderSummaryQuery.inputSchema,\n        outputSchema: OrderSummaryQuery.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
+        "import { defineHandler } from '@domain-first/handlers'\nimport { OrderSummaryQuery } from '../../../application/queries/order-summary/order-summary-query'\n\nexport class PrismaOrderSummaryQuery extends OrderSummaryQuery {\n    constructor() {\n        super()\n    }\n\n    handle = defineHandler({\n        inputSchema: OrderSummaryQuery.inputSchema,\n        outputSchema: OrderSummaryQuery.outputSchema,\n        handler: async (input) => {\n            return {}\n        }\n    })\n}",
     'bounded-contexts/sales/infrastructure/repositories/in-memory/in-memory-order-repository.ts':
         "import { OrderRepository } from '../../../domain/aggregates/order'\nimport type { InMemoryDbInfrastructureService } from '../../../../../shared-kernel/infrastructure/services/in-memory-db-infrastructure-service'\n\nexport class InMemoryOrderRepository implements OrderRepository {\n    private readonly data: InMemoryDbInfrastructureService['orders']\n\n    constructor(inMemoryDbInfrastructureService: InMemoryDbInfrastructureService) {\n        this.data = inMemoryDbInfrastructureService.orders\n    }\n}",
     'bounded-contexts/sales/infrastructure/repositories/prisma/prisma-order-repository.ts':
@@ -66,7 +66,7 @@ const generated: Record<string, string> = {
     'bounded-contexts/sales/wiring/application-ports/wire-payment-gateway.ts':
         "import { wireClass } from '@domain-first/wire'\nimport { envBranchedWire } from '../../../../shared-kernel/wiring/env-branched-wire'\nimport { ApiPaymentGateway } from '../../infrastructure/application-adapters/api/api-payment-gateway'\nimport { MockPaymentGateway } from '../../infrastructure/application-adapters/mock/mock-payment-gateway'\n\nconst wireApiImplementation = wireClass(ApiPaymentGateway, [])\n\nconst wireMockImplementation = wireClass(MockPaymentGateway, [])\n\nexport const wirePaymentGateway = envBranchedWire({\n    test: wireMockImplementation,\n    development: wireApiImplementation,\n    production: wireApiImplementation\n})",
     'bounded-contexts/sales/wiring/domain-services/wire-pricing-domain-service.ts':
-        "import { Order, OrderLine } from '../aggregates/order'\n\nexport class PricingDomainService {\n    total = (order: Order, lines: OrderLine[]) => lines.length\n}\n",
+        "import { Order, OrderLine } from '../../aggregates/order'\n\nexport class PricingDomainService {\n    total = (order: Order, lines: OrderLine[]) => lines.length\n}\n",
     'bounded-contexts/sales/wiring/queries/wire-order-summary-query.ts':
         "import { wireClass } from '@domain-first/wire'\nimport { envBranchedWire } from '../../../../shared-kernel/wiring/env-branched-wire'\nimport { PrismaOrderSummaryQuery } from '../../infrastructure/queries/prisma/prisma-order-summary-query'\nimport { InMemoryOrderSummaryQuery } from '../../infrastructure/queries/in-memory/in-memory-order-summary-query'\nimport { wireInMemoryDbInfrastructureService } from '../../../../shared-kernel/wiring/infrastructure-services/wire-in-memory-db-infrastructure-service'\n\nconst wirePrismaImplementation = wireClass(PrismaOrderSummaryQuery, [])\n\nconst wireInMemoryImplementation = wireClass(InMemoryOrderSummaryQuery, [wireInMemoryDbInfrastructureService])\n\nexport const wireOrderSummaryQuery = envBranchedWire({\n    test: wireInMemoryImplementation,\n    development: wirePrismaImplementation,\n    production: wirePrismaImplementation\n})",
     'bounded-contexts/sales/wiring/repositories/wire-order-repository.ts':
@@ -154,7 +154,7 @@ test('renames a handler used by a neighboring port adapter and its wire', () => 
         'bounded-contexts/billing/wiring/application-ports/wire-order.ts';
     add(
         adapter,
-        `import type { OrderSummaryQuery as SalesOrderSummaryQuery } from '../../../../sales/application/queries/order-summary-query'
+        `import type { OrderSummaryQuery as SalesOrderSummaryQuery } from '../../../../sales/application/queries/order-summary/order-summary-query'
 export class CrossContextOrder { constructor(private readonly summary: SalesOrderSummaryQuery) {} }`
     );
     add(
@@ -173,7 +173,7 @@ export const wireOrder = envBranchedWire({ development: wireImplementation })`
         'InvoiceSummaryQuery as SalesOrderSummaryQuery'
     );
     expect(read(adapter)).toContain(
-        '/application/queries/invoice-summary-query'
+        '/application/queries/invoice-summary/invoice-summary-query'
     );
     expect(read(wire)).toContain('wireInvoiceSummaryQuery as wireSalesSummary');
     expect(read(wire)).toContain('/wiring/queries/wire-invoice-summary-query');
@@ -241,17 +241,19 @@ test('renaming an aggregate renames its files, classes, wires, dependents and in
     );
     expect(db).toContain("purchases = this.section<Purchase>('PURCHASES');");
     expect(
-        read(`${sales}/domain/services/pricing-domain-service.ts`)
-    ).toContain("import { Purchase, OrderLine } from '../aggregates/purchase'");
+        read(`${sales}/domain/services/pricing/pricing-domain-service.ts`)
+    ).toContain(
+        "import { Purchase, OrderLine } from '../../aggregates/purchase'"
+    );
 });
 
 test("renaming a port renames its adapters, wire and the dependents' parameters", () => {
     const { unit, read, move } = setup();
     move(unit('port', 'payment-gateway'), { name: 'payment-provider' });
     const sales = 'bounded-contexts/sales';
-    expect(read(`${sales}/application/ports/payment-provider.ts`)).toContain(
-        'export abstract class PaymentProvider'
-    );
+    expect(
+        read(`${sales}/application/ports/payment-provider/payment-provider.ts`)
+    ).toContain('export abstract class PaymentProvider');
     expect(
         read(
             `${sales}/infrastructure/application-adapters/api/api-payment-provider.ts`
@@ -280,12 +282,12 @@ test('a move that would make a context import another one is refused and stages 
             /sales\/application\/use-cases\/place-order\/place-order-use-case\.ts$/
         ),
         expect.stringMatching(
-            /billing\/application\/queries\/order-summary-query$/
+            /billing\/application\/queries\/order-summary\/order-summary-query$/
         )
     ]);
     expect(
         exists(
-            'bounded-contexts/sales/application/queries/order-summary-query.ts'
+            'bounded-contexts/sales/application/queries/order-summary/order-summary-query.ts'
         )
     ).toBe(true);
     expect(exists('bounded-contexts/billing/application')).toBe(false);
@@ -316,9 +318,9 @@ test('an entity leaving its aggregate is no longer re-exported there and its imp
         'order-line'
     );
     expect(
-        read(`${sales}/domain/services/pricing-domain-service.ts`)
+        read(`${sales}/domain/services/pricing/pricing-domain-service.ts`)
     ).toContain(
-        "import { Order } from '../aggregates/order'\nimport { OrderLine } from '../entities/order-line.entity'"
+        "import { Order } from '../../aggregates/order'\nimport { OrderLine } from '../../entities/order-line.entity'"
     );
 });
 

@@ -92,18 +92,18 @@ beforeEach(() => {
     );
     write(
         sales,
-        'application/queries/order-summary-query.ts',
+        'application/queries/order-summary/order-summary-query.ts',
         'export abstract class OrderSummaryQuery {}'
     );
     write(
         sales,
-        'application/ports/payment-gateway.ts',
+        'application/ports/payment-gateway/payment-gateway.ts',
         'export abstract class PaymentGateway {}'
     );
     write(
         sales,
         'infrastructure/application-adapters/api/api-payment-gateway.ts',
-        "import { PaymentGateway } from '../../../application/ports/payment-gateway'\n\nexport class ApiPaymentGateway extends PaymentGateway {}"
+        "import { PaymentGateway } from '../../../application/ports/payment-gateway/payment-gateway'\n\nexport class ApiPaymentGateway extends PaymentGateway {}"
     );
     write(
         shared,

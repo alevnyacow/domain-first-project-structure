@@ -147,12 +147,12 @@ const configureBackend = async (config: ProjectConfig): Promise<string[]> => {
         default: current ? Boolean(current.withInMemoryDb) : true
     });
     const withTests = await confirm({
-        message: 'Scaffold unit tests',
+        message: 'Use a testing library for specs',
         default: current ? Boolean(current.testingLibrary) : true
     });
     const testingLibrary = withTests
         ? await input({
-              message: 'Unit testing library:',
+              message: 'Testing library:',
               default: current?.testingLibrary ?? 'vitest'
           })
         : undefined;

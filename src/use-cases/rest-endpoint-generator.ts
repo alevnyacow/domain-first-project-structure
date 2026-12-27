@@ -1,34 +1,55 @@
 import path from 'node:path';
+import { ConfigFile } from '../config-file';
 import { File, type Folder } from '../file-system';
-import { type RestAdapter, restAdapters } from '../rest-adapters';
+import {
+    frameworkAdapterSource,
+    restAdapterWireFile,
+    restAdapterWireName,
+    restAdapterWireSource
+} from '../rest-adapter-wire';
+import type { RestAdapter } from '../rest-adapters';
+import {
+    findRestEndpointGenerator,
+    restEndpointGeneratorName
+} from '../rest-endpoint-generator-files';
 import { createPresentationService } from './scaffold-new-presentation-service';
 
-const name = 'rest-endpoint-generator';
-
-/**
- * The one endpoint generator of the project: a Shared Kernel presentation
- * service, scaffolded like any other. Every generating method is a getter
- * typed as `EndpointGenerator`. With a framework `adapter`, it is
- * `nextAdapter` of `@domain-first/handlers-next` or `svelteAdapter` of
- * `@domain-first/handlers-svelte` instead of a placeholder.
- */
-export const scaffoldRestEndpointGenerator = (
-    sharedFolder: Folder,
-    { adapter: framework }: { adapter?: RestAdapter } = {}
-) =>
-    createPresentationService(sharedFolder, name, (className) => {
-        const known = framework && restAdapters[framework];
-        const adapter = known ? known.adapter : 'adapter';
-        return `
+/** The class with its adapter injected: `wire-rest-adapter.ts` selects it. */
+const wiredGenerator = (className: string) =>
+    `
 import {
-${known ? '' : '    type Adapter,\n'}    type EndpointGenerator,
+    type Adapter,
+    type EndpointGenerator,
+    createEndpoint,
+    invalidRequest
+} from '@domain-first/handlers-rest'
+
+export class ${className} {
+    constructor(private readonly adapter: Adapter<any[], any>) {}
+
+    get withoutGuards(): EndpointGenerator {
+        return createEndpoint({
+            errors: [invalidRequest()]
+        })(this.adapter) as EndpointGenerator
+    }
+}
+`.trim();
+
+/** Without wiring the adapter is a constant or an import of the module. */
+const standaloneGenerator = (
+    className: string,
+    framework: RestAdapter | undefined
+) => {
+    const { name, importLine } = frameworkAdapterSource(framework);
+    return `
+import {
+${importLine ? '' : '    type Adapter,\n'}    type EndpointGenerator,
     createEndpoint,
     invalidRequest
 } from '@domain-first/handlers-rest'
 ${
-    known
-        ? `import { ${known.adapter} } from '${known.package}'`
-        : `
+    importLine ??
+    `
 /**
  * The adapter of your HTTP framework.
  */
@@ -39,37 +60,46 @@ export class ${className} {
     get withoutGuards(): EndpointGenerator {
         return createEndpoint({
             errors: [invalidRequest()]
-        })(${adapter}) as EndpointGenerator
+        })(${name}) as EndpointGenerator
     }
 }
 `.trim();
-    });
+};
 
 /**
- * The generator's type and factory, or undefined in projects initialized
- * without it.
+ * The one endpoint generator of the project: a Shared Kernel presentation
+ * service, scaffolded like any other. Every generating method is a getter
+ * typed as `EndpointGenerator`. With wiring its adapter is `mockAdapter` in
+ * the test environment. In the others it is the one of the `adapter`
+ * framework, or a placeholder without a framework.
  */
-export const findRestEndpointGenerator = (sharedFolder: Folder) => {
-    const typeFile = path.join(
-        sharedFolder.path,
-        'presentation',
-        'services',
-        `${name}-presentation-service.ts`
+export const scaffoldRestEndpointGenerator = (
+    sharedFolder: Folder,
+    { adapter: framework }: { adapter?: RestAdapter } = {}
+) => {
+    const existing = findRestEndpointGenerator(sharedFolder.path);
+    const wired =
+        ConfigFile.backend.domainFirstPackages.includes('@domain-first/wire') &&
+        // A generator that is kept may not take the adapter yet
+        (!existing ||
+            new File(existing.typeFile).data.includes('this.adapter'));
+    const wireFile = restAdapterWireFile(sharedFolder.path);
+    if (wired)
+        new File(wireFile).data = restAdapterWireSource(
+            frameworkAdapterSource(framework)
+        );
+    return createPresentationService(
+        sharedFolder,
+        restEndpointGeneratorName,
+        (className) =>
+            wired
+                ? wiredGenerator(className)
+                : standaloneGenerator(className, framework),
+        wired
+            ? {
+                  wireName: restAdapterWireName,
+                  fileName: path.basename(wireFile, '.ts')
+              }
+            : undefined
     );
-
-    if (!new File(typeFile).exists) {
-        return undefined;
-    }
-
-    return {
-        typeName: 'RestEndpointGeneratorPresentationService',
-        typeFile,
-        wireName: 'wireRestEndpointGeneratorPresentationService',
-        wireFile: path.join(
-            sharedFolder.path,
-            'wiring',
-            'presentation-services',
-            `wire-${name}-presentation-service.ts`
-        )
-    };
 };

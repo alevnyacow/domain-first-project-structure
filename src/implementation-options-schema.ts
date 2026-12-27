@@ -18,25 +18,16 @@ const implementationGroupSchema = z
     })
     .strict();
 export const implementationOptionsSchema = z
-    .object({
-        ...Object.fromEntries(
+    .object(
+        Object.fromEntries(
             implementationKinds.map((kind) => [
                 kind,
                 implementationGroupSchema.optional()
             ])
-        ),
-        /**
-         * Implementation types whose implementations get an integration
-         * spec, for every contract kind.
-         */
-        integrationTests: z.array(implementationLabelSchema).optional()
-    } as {
-        [K in ImplementationKind]: z.ZodOptional<
-            typeof implementationGroupSchema
-        >;
-    } & {
-        integrationTests: z.ZodOptional<
-            z.ZodArray<typeof implementationLabelSchema>
-        >;
-    })
+        ) as {
+            [K in ImplementationKind]: z.ZodOptional<
+                typeof implementationGroupSchema
+            >;
+        }
+    )
     .strict();

@@ -17,6 +17,7 @@ export const lintChecks = [
     'shared-kernel',
     'layers',
     'dependencies',
+    'module-folders',
     'react',
     'svelte',
     'clock',
@@ -124,15 +125,34 @@ export const scaffoldBackendRules = (
     }
 });
 
+/** The flat 7.x config has no `project` section. */
+export const isFlatConfig = (value: object) => !('project' in value);
+
+/**
+ * Up to 10.x `backend.implementations.integrationTests` listed the types
+ * whose implementations got integration specs.
+ */
+export const hasIntegrationTestTypes = (value: object) => {
+    const { backend } = value as {
+        backend?: { implementations?: object } | null;
+    };
+    const implementations = backend?.implementations;
+    return (
+        typeof implementations === 'object' &&
+        implementations !== null &&
+        'integrationTests' in implementations
+    );
+};
+
 /**
  * Configs from earlier major versions are not read: `df-upgrade` converts
- * them. The flat 7.x config has no `project` section.
+ * them.
  */
 export const isOutdatedConfig = (value: unknown) =>
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
-    !('project' in value);
+    (isFlatConfig(value) || hasIntegrationTestTypes(value));
 
 export const outdatedConfigMessage = `${configFileName} uses the format of an earlier major version: run npx df-upgrade.`;
 

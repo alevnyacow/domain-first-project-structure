@@ -1,6 +1,7 @@
 import { ConfigFile } from '../config-file';
 import type { Folder } from '../file-system';
 import { input } from '../interaction';
+import { createFolderedModule, moduleFile } from '../module-layout';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import { wireNewModuleDependencies } from './wire-dependency';
 
@@ -10,8 +11,6 @@ export const scaffoldNewApplicationService = async (
     const name = await input({ key: 'name', message: 'Name: ' });
     const naming = new UnknownFormatNaming(name);
 
-    const scaffoldUnitTests = Boolean(ConfigFile.backend.testingLibrary);
-
     const withWiring =
         ConfigFile.backend.domainFirstPackages.includes('@domain-first/wire');
 
@@ -20,12 +19,10 @@ export const scaffoldNewApplicationService = async (
         'application-services'
     ]);
 
-    const applicationServicesFolder = boundedContextFolder.subitem([
-        'application',
-        'services'
-    ]);
-    applicationServicesFolder.createFile(
-        `${naming.fileName}-application-service.ts`,
+    createFolderedModule(
+        boundedContextFolder,
+        'application-service',
+        naming.fileName,
         `
 export class ${naming.ClassName}ApplicationService {
 
@@ -33,39 +30,12 @@ export class ${naming.ClassName}ApplicationService {
             `.trim()
     );
 
-    if (scaffoldUnitTests) {
-        applicationServicesFolder.createFile(
-            `${naming.fileName}-application-service.spec.ts`,
-            `
-import { describe, test, expect, beforeEach } from '${ConfigFile.backend.testingLibrary}'
-${
-    withWiring
-        ? `import { type ${naming.ClassName}ApplicationService } from './${naming.fileName}-application-service'
-import { wire${naming.ClassName}ApplicationService } from '../../wiring/application-services/wire-${naming.fileName}-application-service'`
-        : `import { ${naming.ClassName}ApplicationService } from './${naming.fileName}-application-service'`
-}
-
-let ${naming.variableName}ApplicationService: ${naming.ClassName}ApplicationService
-
-beforeEach(() => {
-    ${naming.variableName}ApplicationService = ${withWiring ? `wire${naming.ClassName}ApplicationService()` : `new ${naming.ClassName}ApplicationService()`}
-})
-
-describe('${naming.withSpaces}', () => {
-    test('can be ${withWiring ? 'wired' : 'created'}', () => {
-        expect(${naming.variableName}ApplicationService).toBeDefined()
-    })
-})
-    `.trim()
-        );
-    }
-
     if (withWiring) {
         const wireFile = wiringFolder.createFile(
             `wire-${naming.fileName}-application-service.ts`,
             `
 import { wireClass } from '@domain-first/wire'
-import { ${naming.ClassName}ApplicationService } from '../../application/services/${naming.fileName}-application-service'
+import { ${naming.ClassName}ApplicationService } from '../../${moduleFile('application-service', naming.fileName).replace(/\.ts$/, '')}'
 
 export const wire${naming.ClassName}ApplicationService = wireClass(
     ${naming.ClassName}ApplicationService,

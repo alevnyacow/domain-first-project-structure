@@ -37,8 +37,7 @@ Technical specification of the command-line interface of `@domain-first/project-
     - [Delete](#delete)
     - [Move or rename page / widget](#move-or-rename-page--widget)
     - [Delete page / widget](#delete-page--widget)
-- [Unit tests](#unit-tests)
-- [Integration tests](#integration-tests)
+- [Tests](#tests)
 - [React modules (`df-react`)](#react-modules-df-react)
     - [New page](#new-page)
     - [New widget](#new-widget)
@@ -128,7 +127,7 @@ npx df-integration --request '{"operation":"add","integrations":["storybook"]}'
 
 ### Discovery and request schemas
 
-`--describe` returns `schemaVersion: 1`, the command name, a JSON Schema in `requestSchema`, and the current project inventory. It works before initialization, but execution requires the appropriate configured section. `project.configStatus` is `missing`, `outdated` (a config of an earlier major version: execution returns `CONFIG_OUTDATED`) or `current`; only a current config is `configured`.
+`schemaVersion` is the version of the JSON protocol, raised when a change breaks its clients: `2` since 11.0.0, `1` before. `--describe` returns `schemaVersion: 2`, the command name, a JSON Schema in `requestSchema`, and the current project inventory. It works before initialization, but execution requires the appropriate configured section. `project.configStatus` is `missing`, `outdated` (a config of an earlier major version: execution returns `CONFIG_OUTDATED`) or `current`; only a current config is `configured`.
 
 The inventory includes contexts (`shared-kernel` is reserved for the Shared Kernel), units, contracts, modules, eligible dependencies per implementation, saved/system implementation types, integration IDs/availability and React modules. IDs are strings:
 
@@ -142,15 +141,15 @@ The inventory includes contexts (`shared-kernel` is reserved for the Shared Kern
 
 Dependency availability follows the same context, layer and per-kind rules as the interactive menus. Already-wired dependencies are excluded from the available lists. Refresh inventory after changes; never use display labels or list indexes as IDs.
 
-With the Testcontainers integration and `wire`, each contract also lists `integrationSpecs`: per implementation, the path of its [integration spec](#integration-tests) and whether it `exists`.
+Each context also lists `tests`: every module a [spec](#tests) can be added to, with its `id` for `add-test`, the spec's `file`, whether it `exists`, `developmentOnly` when it can't run in the test environment, and `unavailable` with the reason when a REST endpoint can't get one.
 
 ### Operations and options
 
-The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `move`, `delete`, each with a `context`, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
+The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `add-test`, `move`, `delete`, each with a `context`, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths; page names (and `module` of `move-page` / `delete-page`) also allow `:param` segments, path parameters of letters and digits (`orders/:orderId`). Shared Kernel restrictions match the menus.
-- `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. With the Testcontainers integration and `wire`, a newly entered primary type takes `integrationTests` (default `true`): whether its implementations get [integration specs](#integration-tests); it is refused anywhere else. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
-- `infrastructure-service` takes `integrationSpec` (default `false`) with the Testcontainers integration and `wire`, and refuses it otherwise.
+- `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
+- `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
 - `dependencies` maps each implementation/class name to qualified dependency IDs. Omitted entries keep checked suggestions; an explicit `[]` disables suggestions. Every supplied group must apply to the operation, otherwise nothing is written.
 - New implementations select a `contract` and, with a branched wire, an explicit nonempty `environments` list. Their dependency groups refer to the new concrete class.
@@ -166,7 +165,7 @@ Success uses exit code 0 and this shape (all paths are relative to the project r
 
 ```ts
 type Result = {
-    schemaVersion: 1;
+    schemaVersion: 2;
     ok: true;
     operation: string;
     dryRun: boolean;
@@ -180,7 +179,7 @@ type Result = {
 
 `nextSteps` contains install commands and follow-up notes; nothing is installed or executed. `overwriteRequired` is useful when reviewing a dry run. Generator diagnostics are captured in `messages`, keeping stdout to a single JSON document.
 
-Failures return `{ "schemaVersion": 1, "ok": false, "error": { "code": "...", "message": "...", "details": {} } }` with exit code 1. Details are present when applicable, including validation issue fields, eligible choices or overwrite paths. Codes include `INVALID_JSON`, `INVALID_REQUEST`, `MISSING_PARAMETER`, `INVALID_CHOICE`, `INVALID_IMPLEMENTATION`, `UNUSED_PARAMETERS`, `OVERWRITE_REQUIRED`, `CONTEXT_NOT_FOUND`, `TARGET_NOT_FOUND`, `MOVE_NOT_ALLOWED`, `DELETE_NOT_ALLOWED`, `CONFIG_OUTDATED`, `UPGRADE_REQUIRED` (an endpoint in the context-root controller of a context with 8.5 context-root endpoints; run `df-upgrade`), and configuration/precondition errors. Validation failures discard staged source, config and implementation-history changes before writing. Interactive and JSON modes share the same generators and filesystem staging.
+Failures return `{ "schemaVersion": 2, "ok": false, "error": { "code": "...", "message": "...", "details": {} } }` with exit code 1. Details are present when applicable, including validation issue fields, eligible choices or overwrite paths. Codes include `INVALID_JSON`, `INVALID_REQUEST`, `MISSING_PARAMETER`, `INVALID_CHOICE`, `INVALID_IMPLEMENTATION`, `UNUSED_PARAMETERS`, `OVERWRITE_REQUIRED`, `CONTEXT_NOT_FOUND`, `TARGET_NOT_FOUND`, `TARGET_NOT_AVAILABLE`, `MOVE_NOT_ALLOWED`, `DELETE_NOT_ALLOWED`, `CONFIG_OUTDATED`, `UPGRADE_REQUIRED` (modules outside their folders, an endpoint or its spec with the endpoint generator of 10.x, an endpoint in the context-root controller of a context with 8.5 context-root endpoints; run `df-upgrade`), and configuration/precondition errors. Validation failures discard staged source, config and implementation-history changes before writing. Interactive and JSON modes share the same generators and filesystem staging.
 
 ## `df-init`
 
@@ -209,8 +208,8 @@ Current settings prefill the prompts. Only the chosen sections change; opting in
 | Backend | `Branches (comma-separated):` (custom branches) | input: lowercase letters and digits, unique | `backend.envBranches.names` |
 | Backend | `Test branch:` (custom branches) | select: one of the branches, `Create a "test" branch`, or `No test branch: every branch uses the primary implementation` | `backend.envBranches.test`; a created `test` is appended to the names; no test branch leaves `test` out |
 | Backend | `Scaffold in-memory DB for test implementations` | confirm | `backend.withInMemoryDb` |
-| Backend | `Scaffold unit tests` | confirm | Whether to ask for the testing library |
-| Backend | `Unit testing library:` | input, default `vitest` | `backend.testingLibrary` |
+| Backend | `Use a testing library for specs` | confirm | Whether to ask for the testing library |
+| Backend | `Testing library:` | input, default `vitest` | `backend.testingLibrary` |
 | Frontend | `Frontend framework:` | select: `React` / `Next.js` / `Svelte` / `SvelteKit` | `frontend.react.framework`: `react` / `next`, or `frontend.svelte.framework`: `svelte` / `sveltekit`; the other section is removed |
 | Frontend | `Use @domain-first/handlers-next for REST endpoints` (Next.js, with backend configured) | confirm | Next REST support files; enables `handlers-rest` if needed |
 | Frontend | `Use @domain-first/handlers-svelte for REST endpoints` (SvelteKit, with backend configured) | confirm | SvelteKit REST support files; enables `handlers-rest` if needed |
@@ -226,8 +225,8 @@ When backend is deferred, frontend does not create or configure backend settings
 | ----------------------------------------------------- | ------------ | ------------------------------------------------------------------------------- |
 | `domain-first.project-structure.config.json`          | Always       | The [configuration](#configuration-file), four-space-indented                          |
 | `<rootFolder>/shared-kernel/wiring/env-branched-wire.ts`     | With `wire`   | [`envBranchedWire`](#envbranchedwire)                                          |
-| `<rootFolder>/shared-kernel/infrastructure/services/in-memory-db-infrastructure-service.ts` | With in-memory DB | The [in-memory DB](#in-memory-db), with its wire as for [New Service](#new-service); no spec |
-| `<rootFolder>/shared-kernel/presentation/services/rest-endpoint-generator-presentation-service.ts` | With `handlers-rest` | The [endpoint generator](#endpoint-generator), with its spec and wire as for [New Service](#new-service) |
+| `<rootFolder>/shared-kernel/infrastructure/services/in-memory-db-infrastructure-service.ts` | With in-memory DB | The [in-memory DB](#in-memory-db), with its wire as for [New Service](#new-service) |
+| `<rootFolder>/shared-kernel/presentation/services/rest-endpoint-generator-presentation-service.ts` | With `handlers-rest` | The [endpoint generator](#endpoint-generator), with its wire as for [New Service](#new-service) |
 | `app/api/[...path]/route.ts`                          | With the Next adapter | The [catch-all route](#rest-endpoint-generator); `src/app/…` when `src/app` exists and `app` doesn't |
 | `src/routes/api/[...path]/+server.ts`                 | With the SvelteKit adapter | The [catch-all route](#rest-endpoint-generator) with `svelteEndpoints` |
 | `<rootFolder>/presentation/react/.storybook/{main,preview}.ts` | With Storybook | The [React + Vite integration](#storybook-react--vite), including package scripts and `.gitignore`; `presentation/svelte/.storybook` for Svelte |
@@ -299,7 +298,7 @@ type Config = {
         implementations?: Partial<Record<
             'repositories' | 'commands' | 'queries' | 'ports',
             { primary?: string[]; test?: string[] }
-        >> & { integrationTests?: string[] };
+        >>;
         rules?: { dependencies?: DependencyRules; lint?: Partial<Record<LintCheck, boolean>> };
     };
     frontend?: {
@@ -333,20 +332,20 @@ type Config = {
 | `backend.domainFirstPackages` | Template integrations. An empty array selects plain classes. An absent backend means setup was deferred. |
 | `backend.envBranches` | Custom [`envBranchedWire`](#envbranchedwire) branches: unique `names` (lowercase letters and digits) and optionally the `test` one among them, with at least one other branch. Without `test`, every branch gets the primary implementation and generators don't ask for test implementations. Omitted: `test`, `development`, `production` by `NODE_ENV`. |
 | `backend.withInMemoryDb` | Enables the shared [in-memory DB](#in-memory-db) behavior for repository, command and query implementations. |
-| `backend.testingLibrary` | Test imports: `describe`, `test`, `expect`, `beforeEach`. Omitted: no generated specs. |
+| `backend.testingLibrary` | The library [added specs](#tests) import `describe`, `test` and `expect` from. Omitted: `Add test` is unavailable. |
 | `frontend.react` | Its presence enables `df-react`, OpenAPI's Swagger UI page and Orval's React Query hooks. An empty object enables React without stories. |
 | `frontend.react.framework` | `react` or `next`, selected by frontend setup and recorded by `df-upgrade`; both use React generators. Omitted: treated as React. Installed packages never switch on Next.js behavior; select Next.js with `df-init --section frontend`. |
 | `frontend.react.storybookFramework` | Package used for story imports. Omitted: no generated stories. |
 | `frontend.svelte` | Its presence enables `df-svelte`, OpenAPI's Svelte Swagger UI page and Orval's Svelte Query hooks. `df-init` keeps one of `frontend.react` and `frontend.svelte`. |
 | `frontend.svelte.framework` | `svelte` or `sveltekit`; both use Svelte generators, SvelteKit adds page routes and the `handlers-svelte` adapter. |
 | `frontend.svelte.storybookFramework` | Package used for Svelte story imports (`@storybook/svelte-vite`, `@storybook/sveltekit`). Omitted: no generated stories. |
-| `backend.implementations` | Saved implementation labels, separated by contract kind and primary/test role; `integrationTests` lists the types whose implementations get [integration specs](#integration-tests). |
+| `backend.implementations` | Saved implementation labels, separated by contract kind and primary/test role. |
 | `backend.rules.dependencies` | Explicit dependency lists for every module kind, scaffolded by backend setup. Entries can be edited or replaced with `add`/`remove` patches. Missing kinds use defaults. |
 | `backend.rules.lint` | Backend setup writes every check as `true`; set one to `false` to disable it. Missing checks run. |
 
 Settings affect future runs; generated source is not rewritten when a setting changes. Revisit sections with `df-init` to add missing backend support files, or use integrations for individual tools. Backend integrations are hidden until backend setup is complete; frontend tooling remains available independently.
 
-Configs of an earlier major version (the flat 7.x config, without `project`) are not read and never rewritten by other commands; [`df-upgrade`](#df-upgrade) converts them.
+Configs of an earlier major version (the flat 7.x config, without `project`, and those with `backend.implementations.integrationTests` of 10.x) are not read and never rewritten by other commands; [`df-upgrade`](#df-upgrade) converts them.
 
 ### Saved implementation choices
 
@@ -357,12 +356,9 @@ Configs of an earlier major version (the flat 7.x config, without `project`) are
     "repositories": { "primary": ["prisma", "mongo"], "test": ["stub"] },
     "commands": { "primary": ["sql"], "test": [] },
     "queries": { "primary": ["elastic"], "test": ["fake"] },
-    "ports": { "primary": ["s3"], "test": [] },
-    "integrationTests": ["prisma", "mongo"]
+    "ports": { "primary": ["s3"], "test": [] }
 }
 ```
-
-`integrationTests` is one list for every category. A newly entered primary type asks `Generate integration tests for <type> implementations?` (default Yes) with the Testcontainers integration and `wire`; with the save action, a Yes adds the type to the list. The [Testcontainers integration](#integration-tests-testcontainers-postgresql) edits the whole list.
 
 - Categories are `repositories`, `commands`, `queries` and `ports`; absent categories or roles are empty. Values are arrays of lowercase kebab-case labels. Unknown categories or invalid labels make the configuration file invalid: the CLI stops without overwriting it.
 - **Enter implementation type and save for future use** remembers a new label only for that category and role (`primary` or `test`). Categories are project-wide, shared by all bounded contexts. Active system types need not be stored.
@@ -436,7 +432,8 @@ Other names refuse `:` with `Path parameters (":id") are only for page names`.
 
 Every generator below writes into `<context>`. Unless stated otherwise:
 
-- With tests, a `.spec.ts` file is created next to the class of a module without infrastructure. Repositories, commands, queries, ports, infrastructure services and helpers get none. See [Unit tests](#unit-tests).
+- No generator creates specs or asks about them: [`Add test`](#add-test) of `df-refactor` adds them to the modules you choose. See [Tests](#tests).
+- Every use case, command, query, port, application service and domain service gets [its own folder](#module-folders).
 - With `wire`, a factory `wire<Type>` is created under `<context>/wiring/<kind>/`, followed by [dependency selection](#dependency-selection).
 
 ### New bounded context
@@ -473,7 +470,6 @@ Bounded contexts only.
 | ---------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
 | `domain/aggregates/<name>/<name>.aggregate-root.ts`                    | Always          | `class <Name>`; extends `domainType()` with `types`                                     |
 | `domain/aggregates/<name>/index.ts`                                    | Always          | Barrel of the aggregate root, and of the repository contract when one is created        |
-| `domain/aggregates/<name>/<name>.aggregate-root.spec.ts`               | With tests      | Creation test: `<Name>.of({})` with `types`, the constructor otherwise                  |
 | `domain/aggregates/<name>/<name>-repository.ts`                        | With repository | `abstract class <Name>Repository`                                                       |
 | `infrastructure/repositories/<impl>/<impl>-<name>-repository.ts`       | With repository, per implementation | `class <Impl><Name>Repository implements <Name>Repository`          |
 | `wiring/repositories/wire-<name>-repository.ts`                        | With repository and `wire` | `wire<Name>Repository` built with [`envBranchedWire`](#envbranchedwire) |
@@ -538,20 +534,18 @@ Available in every layer. **Prompts**: `Name:`.
 
 | Layer          | Class file                                                  | Class                         | Wiring                                                                  |
 | -------------- | ----------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| Domain         | `domain/services/<name>-domain-service.ts`                  | `<Name>DomainService`         | `wiring/domain-services/wire-<name>-domain-service.ts`                  |
-| Application    | `application/services/<name>-application-service.ts`       | `<Name>ApplicationService`    | `wiring/application-services/wire-<name>-application-service.ts`        |
+| Domain         | `domain/services/<name>/<name>-domain-service.ts`, with `index.ts` | `<Name>DomainService`         | `wiring/domain-services/wire-<name>-domain-service.ts`                  |
+| Application    | `application/services/<name>/<name>-application-service.ts`, with `index.ts` | `<Name>ApplicationService`    | `wiring/application-services/wire-<name>-application-service.ts`        |
 | Infrastructure | `infrastructure/services/<name>-infrastructure-service.ts`  | `<Name>InfrastructureService` | `wiring/infrastructure-services/wire-<name>-infrastructure-service.ts`  |
 | Presentation   | `presentation/services/<name>-presentation-service.ts`      | `<Name>PresentationService`   | `wiring/presentation-services/wire-<name>-presentation-service.ts`      |
 
-The class is empty. The factory is `wire<Class> = wireClass(<Class>, [])`. With tests, every layer but infrastructure gets a spec.
-
-In the infrastructure layer, with the Testcontainers integration and `wire`, the generator asks `Generate an integration spec?` (default No) after the name; Yes creates the service's [integration spec](#integration-tests).
+The class is empty. The factory is `wire<Class> = wireClass(<Class>, [])`.
 
 ### New Helper
 
 Infrastructure layer of a bounded context or the Shared Kernel. A helper is stateless technical code of one implementation type: a mapper, a query builder, an error translator. It has no class and no wire. Code shared by several implementation types, or code with a dependency, is an [infrastructure service](#new-service).
 
-**Prompts**: `Name:`, with folders split by `/` (`mappers/social-network-type`), then `Implementation:`, an implementation type the project already has (saved in any category, or a system one). Types can't be entered here. Without any known type the generator stops and asks to add an implementation first. No spec is created.
+**Prompts**: `Name:`, with folders split by `/` (`mappers/social-network-type`), then `Implementation:`, an implementation type the project already has (saved in any category, or a system one). Types can't be entered here. Without any known type the generator stops and asks to add an implementation first.
 
 With `prisma` the name above gives `infrastructure/helpers/prisma/mappers/prisma-social-network-type.ts` exporting `prismaSocialNetworkType`. A name that already starts with the type (`prisma-errors`) doesn't get the prefix twice.
 
@@ -571,13 +565,27 @@ Bounded contexts only. **Prompts**: `Name:`.
 | Path                                               | Condition  | Content                                                                         |
 | -------------------------------------------------- | ---------- | ------------------------------------------------------------------------------- |
 | `application/use-cases/<name>/<name>-use-case.ts`  | Always     | `class <Name>UseCase`; with `handlers`, static schemas and `handle = defineHandler(...)` |
-| `application/use-cases/<name>/<name>-use-case.spec.ts` | With tests | Wiring or construction test                                                 |
 | `application/use-cases/<name>/index.ts`            | Always     | Re-exports the use case                                                         |
 | `wiring/use-cases/wire-<name>-use-case.ts`         | With `wire` | `wire<Name>UseCase`                                                            |
 
-Everything in the folder belongs to the use case: its files may import each other, and `df-refactor` moves and deletes the folder whole. Generated endpoints and services of the same context import it from the folder, `application/use-cases/<name>`; its wire and spec import the file. So must `cross-context` adapters: barrels of other contexts are private.
+### Module folders
 
-Up to 9.x use cases lay right in `application/use-cases/`. In a context that has such ones, this generator and `df-refactor`'s `Move or rename` and `Delete` stop with `UPGRADE_REQUIRED` until [`df-upgrade`](#df-upgrade) moves them.
+Use cases, commands, queries, ports, application services and domain services each live in a folder of their own, in contexts and in the Shared Kernel:
+
+```
+application/
+├── use-cases/place-order/          index.ts, place-order-use-case.ts
+├── commands/cancel-order/          index.ts, cancel-order-command.ts
+├── queries/orders/                 index.ts, orders-query.ts, orders-query.spec.ts (once added)
+├── ports/payment-gateway/          index.ts, payment-gateway.ts
+└── services/checkout/              index.ts, checkout-application-service.ts
+domain/
+└── services/pricing/               index.ts, pricing-domain-service.ts
+```
+
+Everything in the folder belongs to the module: its files may import each other, and `df-refactor` moves and deletes the folder whole. Generated code of the same context imports the module from the folder, `application/queries/<name>`; its wire and spec import the file. So must `cross-context` adapters: barrels of other contexts are private.
+
+Up to 9.x use cases, and up to 10.x the other modules, lay right in `application/<kind>/` and `domain/services/`. While a project has such ones, `df-scaffold` and the backend operations of `df-refactor` stop with `UPGRADE_REQUIRED` until [`df-upgrade`](#df-upgrade) moves them.
 
 ### New Command and New Query
 
@@ -598,7 +606,7 @@ Both implementation prompts use the [saved implementation choices](#saved-implem
 
 | Path                                                     | Condition          | Content                                                                                 |
 | -------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------- |
-| `application/<kind>/<name>-<suffix>.ts`                  | Always             | `abstract class <Name><Suffix>`; with `handlers`, static schemas and an abstract `handle: Handler<...>` |
+| `application/<kind>/<name>/<name>-<suffix>.ts`, `index.ts` | Always             | `abstract class <Name><Suffix>`; with `handlers`, static schemas and an abstract `handle: Handler<...>` |
 | `infrastructure/<kind>/<impl>/<impl>-<name>-<suffix>.ts` | Per implementation | `class <Impl><Name><Suffix> extends <Name><Suffix>`; with `handlers`, `handle = defineHandler(...)` |
 | `wiring/<kind>/wire-<name>-<suffix>.ts`                  | With `wire`        | `wire<Name><Suffix>` built with [`envBranchedWire`](#envbranchedwire)                   |
 
@@ -623,7 +631,7 @@ A `cross-context` adapter can inject queries, commands and use cases from any ne
 
 | Path                                                               | Condition          | Content                                                            |
 | ------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------ |
-| `application/ports/<name>.ts`                                      | Always             | `abstract class <Name>`                                            |
+| `application/ports/<name>/<name>.ts`, `index.ts`                   | Always             | `abstract class <Name>`                                            |
 | `infrastructure/application-adapters/<impl>/<impl>-<name>.ts`      | Per implementation | `class <Impl><Name> extends <Name>`                                |
 | `wiring/application-ports/wire-<name>.ts`                          | With `wire`        | `wire<Name>` built with [`envBranchedWire`](#envbranchedwire)      |
 
@@ -658,9 +666,7 @@ export const wireFileStorage = envBranchedWire({
 })
 ```
 
-An implementation that no longer serves any environment stays in the file, and the CLI says so: `S3FileStorage is no longer used in any environment.` Specs are not changed.
-
-An implementation wired in a branch other than the test one gets an [integration spec](#integration-tests) when its type is listed in `backend.implementations.integrationTests` or, newly entered, the answer is Yes.
+An implementation that no longer serves any environment stays in the file, and the CLI says so: `S3FileStorage is no longer used in any environment.`
 
 ### New Handlers-REST Endpoint
 
@@ -704,8 +710,22 @@ The context-root controller is the folder `(root)`: `presentation/rest/(root)/<p
 
 | Member                        | Kind            | Content                                                                                      |
 | ----------------------------- | --------------- | -------------------------------------------------------------------------------------------- |
-| `adapter`                     | Module constant | `Adapter<any[], any>`, declared above the class; `undefined` until replaced, used by the class through closure. With the Next adapter: `import { nextAdapter } from '@domain-first/handlers-next'` instead, and the getters pass `nextAdapter`; with the SvelteKit adapter, `svelteAdapter` of `@domain-first/handlers-svelte` |
-| `withoutGuards`               | Getter          | `createEndpoint({ errors: [invalidRequest()] })(adapter) as EndpointGenerator`; `invalidRequest()` of `@domain-first/handlers-rest` answers invalid requests with `400` |
+| `adapter`                     | Constructor parameter | `Adapter<any[], any>`, from `wireRestAdapter`. Without `wire`: a constant above the class, `undefined` until replaced, or the imported `nextAdapter` or `svelteAdapter` |
+| `withoutGuards`               | Getter          | `createEndpoint({ errors: [invalidRequest()] })(this.adapter) as EndpointGenerator`; `invalidRequest()` of `@domain-first/handlers-rest` answers invalid requests with `400` |
+
+With `wire`, `<rootFolder>/shared-kernel/wiring/presentation-services/wire-rest-adapter.ts` selects the adapter by [environment](#envbranchedwire):
+
+```ts
+export const wireRestAdapter = envBranchedWire({
+    test: wireValue(mockAdapter),
+    development: wireValue(nextAdapter),
+    production: wireValue(nextAdapter)
+})
+```
+
+`mockAdapter` of `@domain-first/handlers-rest` (8.0 or later) takes plain objects as requests and returns plain answers, so [specs of endpoints](#specs-of-rest-endpoints) need no framework. Without a framework adapter, the file declares the placeholder `adapter`, `undefined` until replaced. Custom branches without a test one all get the framework's adapter.
+
+Up to 10.x the generator took the adapter from its own file. With `wire`, `New Handlers-REST Endpoint` and `Add test` for endpoints stop on such a generator with `UPGRADE_REQUIRED` until [`df-upgrade`](#df-upgrade) changes it; everything else works.
 
 Further generating methods are getters typed as `EndpointGenerator`; they keep `invalidRequest()` next to their own mappings: `errors: [httpError(MyError, 404), invalidRequest()]`.
 
@@ -800,7 +820,7 @@ These lists govern dependencies inside a context and on the Shared Kernel. Direc
 
 | Consumer in context A | Allowed target in context B |
 | --- | --- |
-| `infrastructure/application-adapters/cross-context/…` | `application/queries/*-query.ts`, `application/commands/*-command.ts`, `application/use-cases/*/*-use-case.ts` |
+| `infrastructure/application-adapters/cross-context/…` | `application/queries/*/*-query.ts`, `application/commands/*/*-command.ts`, `application/use-cases/*/*-use-case.ts` |
 | `wiring/application-ports/…` | `wiring/queries/wire-*-query.ts`, `wiring/commands/wire-*-command.ts`, `wiring/use-cases/wire-*-use-case.ts` |
 
 Only application port adapters labelled exactly `cross-context` can import neighboring handlers. Their matching wiring may import neighboring factories and inject them only into those adapters, including in mixed environment-branched wires. Query/command implementations cannot import neighboring contexts, even with a `cross-context` folder name. The consuming port owns its methods, models and errors; the adapter maps the interaction. Test adapters can remain independent. Foreign barrels, specs, domain models, errors, repositories, ports, services and concrete infrastructure stay private. Shared Kernel ports cannot use this adapter type. `backend.rules.dependencies` changes local/Shared Kernel dependencies; it does not widen this boundary rule.
@@ -839,16 +859,16 @@ REST endpoints are never offered as dependencies.
 
 ## `df-refactor`
 
-`npx df-refactor` changes modules that already exist: their dependencies, names and places. Its [run lifecycle](#run-lifecycle), [project root](#project-root), configuration checks and staging are those of `df-scaffold`. It asks where the module lives, then for one operation:
+`npx df-refactor` changes modules that already exist: their dependencies, tests, names and places. Its [run lifecycle](#run-lifecycle), [project root](#project-root), configuration checks and staging are those of `df-scaffold`. It asks where the module lives, then for one operation:
 
 | Owner | Shown when | Operations |
 | --- | --- | --- |
-| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
+| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Add test`](#add-test), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
 | `React` or `Svelte` | `frontend.react` or `frontend.svelte` is configured | [`Move or rename …`](#move-or-rename-page--widget), [`Delete …`](#delete-page--widget) of pages, widgets, UI-kit components and shared hooks (Svelte: shared models) |
 
 It needs the backend or the frontend configured; with neither it prints `Neither backend nor frontend is configured: run df-init --section backend or df-init --section frontend.` and exits with 1.
 
-In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `move` and `delete`, each with a `context`; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
+In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `add-test`, `move` and `delete`, each with a `context`; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
 
 ### Wire dependency
 
@@ -858,6 +878,21 @@ In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-depe
 2. The [dependency selection](#dependency-selection) runs for the chosen module or implementation only.
 
 Prints `No wired modules here yet.` when there are no modules, and `No dependencies available for this module.` when there is nothing to add.
+
+### Add test
+
+`Add test` creates specs for existing modules of the selected context or the Shared Kernel. It needs `backend.testingLibrary`; without it the item is disabled and points to `df-integration`.
+
+`Modules to test:` is a checkbox of the modules without a spec, grouped by kind: aggregates, repositories, entities, value objects, domain, application, presentation and infrastructure services, ports, queries, commands and use cases. Repositories, commands, queries and ports are abstract, so they are listed with `wire` only. Helpers and the in-memory DB are not listed.
+
+REST endpoints are listed too, as `POST /sales/orders/:id/pay`. One that can't get a spec is disabled with the reason: no `wire` or `@domain-first/handlers`, no test [branch](#envbranchedwire), an endpoint generator of 10.x, no handler in the endpoint's wire, a handler without static `inputSchema` and `outputSchema`, or another testing library than Vitest, Rstest and Jest.
+
+Each gets one spec next to it, described in [Tests](#tests). An existing spec is never replaced. The CLI also says when
+
+- a spec is skipped in the test environment, and why;
+- a contract is in-memory in `development` too, so its spec never reaches the database;
+- `test:integration` is missing, or doesn't run specs next to modules yet;
+- the spec of an endpoint needs `@domain-first/handlers-next` in `test.server.deps.inline` of `vitest.config.ts`, which the [Vitest](#vitest) integration writes.
 
 ### Move or rename
 
@@ -870,11 +905,11 @@ Prints `No wired modules here yet.` when there are no modules, and `No dependenc
 
 | Unit                   | Moves with it                                                                                   |
 | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| Aggregate              | Its folder (root, repository contract, barrel, entities and value objects inside, specs), repository implementations, wire, [integration specs](#integration-tests) |
+| Aggregate              | Its folder (root, repository contract, barrel, entities and value objects inside, specs), repository implementations, wire, integration specs of 10.x |
 | Entity, value object   | The file and its spec                                                                           |
-| Service                | The file, its spec, wire and [integration spec](#integration-tests)                             |
-| Use case               | Its folder (the file, spec, `index.ts` and other files inside) and wire                         |
-| Query, command, port   | The contract, its spec, every implementation, the wire and [integration specs](#integration-tests) |
+| Service                | The file, its spec, wire and integration spec of 10.x                             |
+| Use case, application or domain service | Its folder (the file, spec, `index.ts` and other files inside) and wire                  |
+| Query, command, port   | Its folder (the contract, spec, `index.ts` and other files inside), every implementation, the wire and integration specs of 10.x |
 
 Every import of the module in the project follows it, relative paths and tsconfig aliases. With a new name, the names derived from it change in the module and in every file that imports it, directly or through a barrel: the class (`OrderRepository`), its implementations (`PrismaOrderRepository`), its wire (`wireOrderRepository`), the factory names integration specs import (`wirePrismaOrderRepository`) and constructor parameters of dependents (`orderRepository`). Inside the module, the variable form and the `describe` label of specs change too. Renaming an aggregate renames its [in-memory DB](#in-memory-db) section: `orders = this.section<Order>('ORDERS')` and accesses like `inMemoryDbInfrastructureService.orders`. An entity or value object leaving its aggregate is no longer re-exported by it, and files importing it from the aggregate's barrel import it from its new file; joining an aggregate adds the re-export.
 
@@ -902,7 +937,7 @@ In JSON mode: `{ "operation": "move", "context": "sales", "module": "endpoint:or
 2. When other files still import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes. Uses through an aggregate's barrel count when the import names the entity or value object.
 3. Otherwise it lists the files to delete and to update, and asks `Delete?` (default: No).
 
-Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its contract, spec, implementations, wire and integration specs; a use case with its whole folder and wire; a service with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
+Deleted are the files that Move or rename would move: an aggregate with its whole folder (entities and value objects inside included), the repository implementations, wire and integration specs; a query, command or port with its whole folder, implementations, wire and integration specs; a use case, an application or a domain service with its whole folder and wire; a service with its spec, wire and integration spec. Folders left empty are removed. The generated references elsewhere are cleaned up instead of blocking: an entity's or value object's `export *` line in its aggregate's `index.ts`, and an aggregate's [in-memory DB](#in-memory-db) section with its import.
 
 A REST endpoint is deleted with its spec and wire, and its re-exports are cleaned up. After the last endpoint of the project, `<rootFolder>/presentation/rest/wires.ts` stays as an empty module, so `restHandlers` is an empty list. The handler the endpoint exposed stays: delete it separately, after the endpoint.
 
@@ -950,60 +985,104 @@ With React configured, `df-refactor` → `React` lists `Move or rename page`, `M
 - While other files import the module, the CLI prints `Nothing was deleted: these files still use it.` with every `file → import`, and nothing changes.
 - In JSON mode, `delete-page` (`module`, optional `deleteRoute`, default true), `delete-widget`, `delete-ui-kit-component` and `delete-shared-hook` (`module`); a module still in use returns `DELETE_NOT_ALLOWED` with `details.usedBy`.
 
-## Unit tests
+## Tests
 
-With tests, the generators create one `.spec.ts` next to the class of every module without infrastructure: aggregate roots, entities, value objects, domain, application and presentation services, use cases. They run in process and need no infrastructure.
+A module has one spec, `<module>.spec.ts` next to it, which describes its behavior. The command picks the environment it runs in:
 
-Repositories, commands, queries, ports, infrastructure services, helpers and the [in-memory DB](#in-memory-db) only do I/O, so they get no unit spec: test them through integration or end-to-end tests. Specs that exist from earlier versions are kept, moved and deleted with their module.
+| Command | Environment | What the module is wired with |
+| --- | --- | --- |
+| `npm test` ([Vitest](#vitest)) | `test` | Test implementations: the [in-memory DB](#in-memory-db), stubs. No Docker |
+| `npm run test:integration` ([Testcontainers](#integration-tests-testcontainers-postgresql)) | `development` | Development implementations, against PostgreSQL in a container |
 
-The spec:
+So the same expectations are checked against the in-memory implementation and the real one. Specs of aggregate roots, entities, value objects and domain services run only with `npm test`: the domain model is pure, and another environment would repeat the result. So do specs of REST endpoints, whose handlers are replaced. Repository specs run in both. Specs are never generated along with a module: [`Add test`](#add-test) adds them where you want them.
 
-- imports `describe`, `test`, `expect` and `beforeEach` from `testingLibrary`.
-- with `wire`, builds a service or use case through its factory (`can be wired`), otherwise calls its constructor (`can be created`). Aggregate roots, entities and value objects with `types` are created with `<Name>.of({})` (`can be instantiated via of`), the constructor otherwise;
-- only checks that the instance is defined. Business tests are yours to add.
-
-## Integration tests
-
-With the [Testcontainers integration](#integration-tests-testcontainers-postgresql) and `wire`, an integration spec is created under `specs/integration/`, mirroring the path of its subject without `infrastructure/`:
-
-| Subject | Integration spec |
+| Module | Spec |
 | --- | --- |
-| `<rootFolder>/bounded-contexts/sales/infrastructure/queries/prisma/prisma-orders-query.ts` | `specs/integration/sales/queries/prisma/prisma-orders-query.spec.ts` |
-| `<rootFolder>/bounded-contexts/sales/infrastructure/repositories/prisma/prisma-order-repository.ts` | `specs/integration/sales/repositories/prisma/prisma-order-repository.spec.ts` |
-| `<rootFolder>/shared-kernel/infrastructure/application-adapters/s3/s3-files.ts` | `specs/integration/shared-kernel/application-adapters/s3/s3-files.spec.ts` |
-| `<rootFolder>/bounded-contexts/sales/infrastructure/services/mailer-infrastructure-service.ts` | `specs/integration/sales/services/mailer-infrastructure-service.spec.ts` |
-
-Which subjects get one:
-
-- Implementations of repositories, commands, queries and ports, by type: a primary implementation (wired in a branch other than the test one) whose type is in `backend.implementations.integrationTests`. A newly entered primary type asks `Generate integration tests for <type> implementations?` (default Yes); see [Saved implementation choices](#saved-implementation-choices). Test implementations, `in-memory` and `cross-context` get none unless their type is listed by hand.
-- Infrastructure services, when `Generate an integration spec?` of [New Service](#new-service) is answered Yes.
-- Helpers never: the specs of the implementations that use them cover them.
-
-It is created by the generators of aggregates with a repository, commands, queries, ports and infrastructure services; by [New Implementation](#new-implementation); and by the Testcontainers integration, for the existing primary implementations of the listed types. An existing spec is never replaced.
-
-A spec builds its subject through its own factory, whatever the environment branches. An implementation's factory is the one in the contract's wire, which gets `export` when a spec is created; the spec gives it a readable name with `as`:
+| Aggregate root, entity, value object | `domain/aggregates/order/order.aggregate-root.spec.ts`, `…/entities/order-line.entity.spec.ts` |
+| Repository | `domain/aggregates/order/order-repository.spec.ts` |
+| Command, query, port, use case, application service | `application/queries/orders/orders-query.spec.ts` |
+| Domain service | `domain/services/pricing/pricing-domain-service.spec.ts` |
+| Presentation, infrastructure service | `presentation/services/formatting-presentation-service.spec.ts` |
+| REST endpoint | `presentation/rest/orders/_id_/pay/POST.spec.ts` |
 
 ```ts
-// <rootFolder>/bounded-contexts/sales/wiring/queries/wire-orders-query.ts
-export const wirePrismaImplementation = wireClass(PrismaOrdersQuery, [wirePrismaInfrastructureService])
-```
+// <rootFolder>/bounded-contexts/sales/application/queries/orders/orders-query.spec.ts
+import { describe, expect, test } from 'vitest'
+import { wireOrdersQuery } from '../../../wiring/queries/wire-orders-query'
 
-```ts
-// specs/integration/sales/queries/prisma/prisma-orders-query.spec.ts
-import { describe, test, expect } from 'vitest'
-import { PrismaOrdersQuery } from '../../../../../src/bounded-contexts/sales/infrastructure/queries/prisma/prisma-orders-query'
-import { wirePrismaImplementation as wirePrismaOrdersQuery } from '../../../../../src/bounded-contexts/sales/wiring/queries/wire-orders-query'
-
-describe('orders query (prisma)', () => {
+describe('orders query', () => {
     test('can be wired', () => {
-        expect(wirePrismaOrdersQuery()).toBeInstanceOf(PrismaOrdersQuery)
+        expect(wireOrdersQuery()).toBeDefined()
     })
 
-    test.todo('works against the infrastructure')
+    test.todo('keeps its contract')
 })
 ```
 
-An infrastructure service's spec imports `wire<Name>InfrastructureService` as is. The spec moves, is renamed and is deleted with its module ([Move or rename](#move-or-rename), [Delete](#delete)). A spec you don't need can be deleted by hand; only rerunning the Testcontainers integration adds it again while its type is listed.
+- The spec uses the ordinary factory of the module, not one of an implementation. Without `wire`, services and use cases are created with `new` while their constructor takes nothing.
+- Domain types are created with `<Name>.of({})` while they are as generated. Once they have a schema or parameters, the spec only checks that the class is defined: creating it is yours to write.
+- A module that can't work in the test environment gets `describe.runIf(process.env.NODE_ENV !== 'test')` (`describe.skip` by the same condition with a library other than Vitest), so `npm test` skips it. These are infrastructure services, contracts without a test implementation, and modules wired with such a contract.
+
+Writing them:
+
+- All specs of an integration run share one database. Give each test its own data with unique ids and check that data, not the number of rows in a table.
+- Check transactions, locks and database constraints under the same `describe.runIf`: the in-memory DB doesn't have them.
+- With custom [branches](#envbranchedwire), `currentBranch` decides what both runs use.
+
+### Specs of REST endpoints
+
+The spec of an endpoint is about the translation: what reaches the handler from a request, and how its result and errors are answered. The endpoint generator, with its guards and error mappings, is real; the handler is wired as usual, and only its `handle` is replaced. The spec comes with three empty tables, typed by the handler; each row becomes a test:
+
+```ts
+const handle = vi.fn()
+
+const handler = Object.assign(wirePayUseCase(), {
+    handle: defineHandler({
+        inputSchema: PayUseCase.inputSchema,
+        outputSchema: PayUseCase.outputSchema,
+        handler: handle
+    })
+})
+
+const wireEndpoint = wireClass(Orders_id_PayPostEndpoint, [
+    wireRestEndpointGeneratorPresentationService,
+    wireValue(handler)
+])
+
+/** A request the endpoint accepts: { pathParams, queryParams, headers, cookies, body }. */
+const acceptableRequest: MockRestAdapterInput = { pathParams: { id: '42' }, body: { sum: '10' } }
+
+/** What the endpoint gets → what PayUseCase is called with. */
+const inputs: [request: MockRestAdapterInput, input: Input][] = [
+    [acceptableRequest, { orderId: '42', amount: 10 }]
+]
+
+/** Requests refused before PayUseCase is called, by validation or guards → what the endpoint answers. */
+const rejections: [request: MockRestAdapterInput, response: Partial<MockRestAdapterOutput>][] = [
+    [{ ...acceptableRequest, body: {} }, { statusCode: 400 }]
+]
+
+/** What PayUseCase returns → what the endpoint answers to `acceptableRequest`. */
+const responses: [output: Output, response: Partial<MockRestAdapterOutput>][] = [
+    [{ success: true, result: { status: 'paid' } }, { statusCode: 200, body: { state: 'paid' } }],
+    [{ success: false, error: new OrderNotFound() }, { statusCode: 404 }]
+]
+
+test.each(inputs)('inputs %#', …)       // handle is called with input
+test.each(rejections)('rejections %#', …) // the answer matches response, handle is not called
+test.each(responses)('responses %#', …) // the answer matches response
+```
+
+- The schemas are those of the handler: input that breaks them doesn't reach `handle`, and a result that breaks them is answered with `500`.
+- `acceptableRequest` is the one every row of `responses` is sent with, so the endpoint has to accept it: fill in its body, and what the guards need.
+- `response` lists only the fields to check. Bodies of errors are JSON strings.
+- Errors of the handler itself belong to `responses`, even when they get the same status as a rejection.
+- Works with `vitest`, `@rstest/core` and `@jest/globals` as `backend.testingLibrary`. Jest fails on an empty table, so fill every one.
+- Business rules belong to the spec of the handler. The URL, the method and the framework itself are not checked here: that is for end-to-end specs.
+- The handler's dependencies are created, though never called: without a test implementation that is the primary one.
+- Choose the getter in `get handle()` before filling the tables: until then the endpoint can't be called.
+
+Integration specs of 10.x in `specs/integration/` keep working: `test:integration` runs them, and they move, are renamed and are deleted with their module.
 
 ## React modules (`df-react`)
 
@@ -1127,9 +1206,9 @@ export const DELETE = handler
 
 With `wire`, the route serves `restHandlers` instead: `import { restHandlers } from '<relative path>/<rootFolder>/presentation/rest'` and `nextEndpoints(restHandlers)`, so every endpoint generated later is served without touching the route. `<rootFolder>/presentation/rest/index.ts` appears with the first endpoint; until then the route doesn't compile, and the CLI notes `<route> serves restHandlers from <rootFolder>/presentation/rest/index.ts, which appears with the first REST endpoint — generate one with df-scaffold (Presentation → New Handlers-REST Endpoint) and the route compiles`.
 
-Existing files are kept. With the Next adapter, it prints `npm i @domain-first/handlers-next` when the package is missing; when the generator already existed, it notes to pass `nextAdapter` to its `createEndpoint` calls.
+Existing files are kept. With the Next adapter, it prints `npm i @domain-first/handlers-next` when the package is missing; when the generator already existed without it, it notes to use `nextAdapter` in `wire-rest-adapter.ts`, or without `wire` to pass it to its `createEndpoint` calls.
 
-With SvelteKit selected in `frontend.svelte.framework`, it asks `Use @domain-first/handlers-svelte for REST endpoints` instead (JSON: `svelteAdapter`). The generator then uses `svelteAdapter`, and the catch-all route is `src/routes/api/[...path]/+server.ts` with `svelteEndpoints` from `@domain-first/handlers-svelte`, written the same way: `svelteEndpoints([])`, or `svelteEndpoints(restHandlers)` with `wire`. Missing `@domain-first/handlers-svelte` is printed as an install command.
+With SvelteKit selected in `frontend.svelte.framework`, it asks `Use @domain-first/handlers-svelte for REST endpoints` instead (JSON: `svelteAdapter`). `svelteAdapter` then takes the place of `nextAdapter`, and the catch-all route is `src/routes/api/[...path]/+server.ts` with `svelteEndpoints` from `@domain-first/handlers-svelte`, written the same way: `svelteEndpoints([])`, or `svelteEndpoints(restHandlers)` with `wire`. Missing `@domain-first/handlers-svelte` is printed as an install command.
 
 ### In-memory DB
 
@@ -1235,17 +1314,15 @@ The config sets `testDir: './specs/e2e'`, an HTML reporter, traces on retry, scr
 | Changed files  | `vitest.config.ts`: `specs/integration/**` is added to the `test.exclude` array that spreads `configDefaults.exclude`, keeping its layout |
 | Scripts        | `test:integration`: `vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only`             |
 | Install        | `--save-dev vitest testcontainers dotenv`, each when missing                                                               |
-| Prompts        | With `wire` and saved primary types: `Integration tests for implementation types:` (checkbox of the saved primary types, `in-memory` and `cross-context` excluded; checked: those in `backend.implementations.integrationTests`). JSON: `integrationTestTypes`; omitted, the list stays |
-| Generated      | The missing [integration specs](#integration-tests) of existing primary implementations of the selected types |
-| Notes          | The database image and variable and where to change them; with neither a Prisma nor a Drizzle config, a reminder to apply migrations in `global-setup.ts`; when `specs/integration/**` can't be added to `test.exclude` of `vitest.config.ts`, a reminder to add it; Docker must be running |
+| Notes          | The database image and variable and where to change them; with neither a Prisma nor a Drizzle config, a reminder to apply migrations in `global-setup.ts`; when `specs/integration/**` can't be added to `test.exclude` of `vitest.config.ts`, a reminder to add it; the shared database; Docker must be running |
 
 | File               | Content                                                                                                     |
 | ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `vitest.config.ts` | Runs `specs/integration/**/*.spec.ts` with `NODE_ENV=development`, so `envBranchedWire` picks development implementations. Paths are relative to the project root. When `@domain-first/handlers-next` is declared, it is inlined |
+| `vitest.config.ts` | Runs `<rootFolder>/bounded-contexts/**/*.spec.ts`, `<rootFolder>/shared-kernel/**/*.spec.ts` and `specs/integration/**/*.spec.ts`, except specs of the domain model (`*.aggregate-root`, `*.entity`, `*.value-object`, `*-domain-service`) and of REST endpoints (`**/presentation/rest/**`), with `NODE_ENV=development`, so `envBranchedWire` picks development implementations. Paths are relative to the project root. When `@domain-first/handlers-next` is declared, it is inlined |
 | `global-setup.ts`  | Starts `postgres:15` with `testcontainers` once per run, waits for `pg_isready` over TCP, passes the connection string to specs as `databaseUrl` and stops the container afterwards. When `<rootFolder>/shared-kernel/infrastructure/prisma/prisma.config.ts` exists, applies migrations with `prisma db migrate` against the container, without `--advance-ref`, so the `db` ref of the development database stays as is. When `<rootFolder>/shared-kernel/infrastructure/drizzle/drizzle.config.ts` exists, applies migrations with `drizzle-kit migrate`, after Prisma ones when both are set up |
 | `setup-env.ts`     | Runs before each spec: loads `.env`, fails unless `NODE_ENV` is `development`, and sets `DATABASE_URL` to the container. With custom [branches](#envbranchedwire), the CLI notes that `currentBranch` must return the branch for integration specs and `setup-env.ts` may need adjusting |
 
-Specs get the container's address in `DATABASE_URL`, so the Prisma and Drizzle infrastructure services connect to it. Change the image, credentials and connection string in `global-setup.ts`, and the variable name in `setup-env.ts`. All specs of a run share one database: give each spec its own data.
+Specs get the container's address in `DATABASE_URL`, so the Prisma and Drizzle infrastructure services connect to it. Change the image, credentials and connection string in `global-setup.ts`, and the variable name in `setup-env.ts`. All specs of a run share one database: give each test its own data. See [Tests](#tests).
 
 ### OpenAPI
 
@@ -1372,6 +1449,7 @@ npx df-lint [rootFolder]
 | Shared Kernel (`shared-kernel`) | `shared-kernel/` importing a context outside its `domain/errors`; the in-memory DB may also import domain models  |
 | Layers (`layers`)          | Domain importing other layers; application importing infrastructure, presentation or wiring; infrastructure importing application modules other than ports and command/query contracts (and permitted neighboring handlers), or presentation or wiring; presentation importing infrastructure. Between two module files, only imports of infrastructure are checked this way. Specs are not checked |
 | Dependency rules (`dependencies`) | A module file importing a kind its [dependency rules](#dependency-rules) don't allow (an implementation importing its own contract is fine), and a wired dependency they don't allow. Specs are not checked |
+| Module folders (`module-folders`) | A use case, command, query, port, application or domain service outside [its own folder](#module-folders), like `application/queries/orders-query.ts`. `df-scaffold` and `df-refactor` stop on it even with the check turned off; `df-upgrade` moves it |
 | React (`react`)            | Pages and widgets importing a context other than `import type` from `presentation/rest`; UI-kit importing contexts, widgets or pages; shared hooks importing contexts, UI-kit, widgets or pages; a widget importing another widget; UI-kit, shared hooks, pages and a widget's `ui/` importing the data layer (`presentation/react/data-layer`, `presentation/data-layer`), `import type` included; a widget's `ui/` importing its `hooks/`; a page importing a widget other than through its folder or `index.ts` |
 | Svelte (`svelte`)          | The rules of `react` for `presentation/svelte`, including imports in `.svelte` files; shared models in `shared/model/` take the place of shared hooks, and widgets have no `hooks/` |
 | Clock (`clock`)            | `new Date()` or `Date.now()` in domain or application (use the clock port)                                |
@@ -1394,7 +1472,7 @@ npx df-upgrade [--dry-run] [--yes]
 **Behavior**
 
 - Runs in the [project root](#project-root) and needs the configuration file; invalid JSON exits with 1.
-- Each upgrade step detects from the project's shape whether it applies, so the command needs no recorded version and can run any number of times. With nothing to do it prints `Everything is up to date.`
+- Each upgrade step detects from the project's shape whether it applies, so the command needs no recorded version and can run any number of times. With nothing to do it prints `Everything is up to date.` With only `manual` steps left it prints them and writes nothing.
 - Steps are `required` (other commands, or those the change concerns, refuse to run without them), `optional` (changes to generated code the user may have edited; each asks `Apply this optional step?`) or `manual` (printed under `Do it yourself:`).
 - It prints the plan of every applicable step, asks `Apply?` (default: Yes) and writes all changes together. No discards everything and prints `Cancelled: nothing was written.`
 - After a change it reminds to update the agent skills with `npx df-skills`.
@@ -1423,13 +1501,19 @@ Runtime routes and types don't change; only files move.
 
 | Step | Kind | Change |
 | --- | --- | --- |
-| Move every use case to its own folder | required | In every context, `application/use-cases/<name>-use-case.ts`, its spec and other `<name>-use-case.*` files move to `application/use-cases/<name>/`, which gets an `index.ts`. Imports of and in the moved files are rewritten in the whole project, tsconfig aliases included. Other files in `use-cases/` stay. A use case already in its folder gets the missing `index.ts`. An existing target file stops the upgrade |
+| Move every application module and domain service to its own folder | required | In every context and the Shared Kernel, use cases (`application/use-cases/<name>-use-case.ts`), and from 10.x commands, queries, ports and application services, move with their spec to `application/<kind>/<name>/`, domain services to `domain/services/<name>/`; each folder gets an `index.ts`. Imports of and in the moved files are rewritten in the whole project, tsconfig aliases included. Other files in these folders stay; a file in `ports/` is a port when it has a wire or an `abstract class` named after it. A module already in its folder gets the missing `index.ts`. An existing target file stops the upgrade |
 
-**Steps from 10.0**
+**Steps from 10.x**
 
 | Step | Kind | Change |
 | --- | --- | --- |
-| Import use cases of the same context from their folders | optional | Inside a context, named imports of `use-cases/<name>/<name>-use-case` become imports of `use-cases/<name>` (`<name>/index.js` when the import had an extension). Left as they are: the use case's own files, wiring, imports from other contexts, and use cases whose `index.ts` doesn't have `export * from './<name>-use-case'` |
+| Remove the implementation types that got integration specs | required | `backend.implementations.integrationTests` is removed. Existing specs stay |
+| Pass the REST adapter to the endpoint generator through its wire | required, for endpoints | With `wire`. `wire-rest-adapter.ts` is created with `mockAdapter` in the test branch and the adapter of the project in the others: `nextAdapter`, `svelteAdapter`, one imported from another file, or the placeholder. The generator takes it in its constructor, after its other dependencies, and passes `this.adapter` to every `createEndpoint(...)`; getters, errors and guards stay. Specs that call endpoints with requests of the framework in the test environment have to pass `mockAdapter` ones |
+| Pass the REST adapter to the endpoint generator through its wire | manual | The same, when the change isn't safe: the adapter is written in the file, there are several, it is also used elsewhere, `createEndpoint` runs outside getters and methods, or the wire has another shape. The reason is printed |
+| Update `@domain-first/handlers-rest` | manual | `package.json` declares a version before 8.0, whose `mockAdapter` is missing or takes no path parameters |
+| Import modules of the same context from their folders | optional | Inside a context, named imports of `queries/<name>/<name>-query` and the like, its own or of the Shared Kernel, become imports of `queries/<name>` (`<name>/index.js` when the import had an extension). Left as they are: the module's own files, wiring, imports from other contexts, and modules whose `index.ts` doesn't re-export everything from the file |
+| Run the specs next to modules with `test:integration` too | optional | `include` of `specs/integration/vitest.config.ts` gets the specs of contexts and the Shared Kernel, `exclude` those of the domain model and of REST endpoints. Existing specs then also run in `development`, against the container: those that expect an empty database or test implementations may fail there |
+| Run the specs next to modules with `test:integration` too | manual | The same, when `include` or the import from `vitest/config` was changed by hand |
 
 **Steps from 8.11 and 8.12 (Svelte)**
 

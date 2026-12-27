@@ -9,8 +9,8 @@ Prompts: `Contract:` → `Implementation type:` → {wire} `Environments:` (at l
 - `<C>/infrastructure/<kind>/I/I-n….ts` as the contract's generator creates it (in-memory DB included)
 - {wire} `~ <C>/wiring/<kind>/wire-n….ts`: import, `const wireIImplementation = wireClass(IN…, [])` before the module's wire, the chosen environments of `envBranchedWire` point at it
 
-An implementation left without environments stays in the wire file; the CLI prints `<Class> is no longer used in any environment.` Specs don't change.
+An implementation left without environments stays in the wire file; the CLI prints `<Class> is no longer used in any environment.`
 
 ## Implement and test
 
-As the implementations of the contract's unit file. A primary implementation (any environment but `test`) gets an integration spec by type, as in `../generators.md`, "Integration specs". Contracts have no unit spec; specs of the use cases that inject the contract wire what `NODE_ENV=test` uses: only a new `test` implementation changes what they test.
+As the implementations of the contract's unit file. The contract's spec ([add-test](add-test.md)) covers whatever the environments use: the `test` implementation in `npm test`, the `development` one in `npm run test:integration`. After adding the first test implementation, remove `describe.runIf` from specs that were skipped for the lack of it.

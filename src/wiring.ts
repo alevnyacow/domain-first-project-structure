@@ -12,6 +12,7 @@ import {
     wiredModuleKind
 } from './dependency-rules';
 import { File } from './file-system';
+import { folderedKinds, moduleFile } from './module-layout';
 import { UnknownFormatNaming } from './unknown-format-naming';
 
 export const layers = [
@@ -87,13 +88,13 @@ const branchedTypeFiles: Record<string, (fileBase: string) => string[]> = {
         fileBase.replace(/-repository$/, ''),
         `${fileBase}.ts`
     ],
-    commands: (fileBase) => ['application', 'commands', `${fileBase}.ts`],
-    queries: (fileBase) => ['application', 'queries', `${fileBase}.ts`],
-    'application-ports': (fileBase) => [
-        'application',
-        'ports',
-        `${fileBase}.ts`
-    ]
+    commands: (fileBase) => [
+        moduleFile('command', fileBase.replace(/-command$/, ''))
+    ],
+    queries: (fileBase) => [
+        moduleFile('query', fileBase.replace(/-query$/, ''))
+    ],
+    'application-ports': (fileBase) => [moduleFile('port', fileBase)]
 };
 
 const layerOf = (file: string, contextPath: string) => {
@@ -402,7 +403,7 @@ export const relativeImport = (fromFile: string, toFile: string) => {
  * The source with comments, string contents, and arrows (`=>`) blanked
  * out, so brackets and commas can be found at the same positions.
  */
-const codeOnly = (source: string) => {
+export const codeOnly = (source: string) => {
     let result = '';
     let index = 0;
     const blank = (text: string) => text.replace(/[^\n]/g, ' ');
@@ -469,7 +470,7 @@ const brackets: Record<string, string> = {
  * Index of the bracket closing the one at `openIndex`, ignoring brackets
  * in comments and strings.
  */
-const closingIndex = (source: string, openIndex: number) => {
+export const closingIndex = (source: string, openIndex: number) => {
     const code = codeOnly(source);
     let depth = 0;
     for (let index = openIndex; index < code.length; index++) {
@@ -522,7 +523,7 @@ const topLevelItemRanges = (content: string) => {
  * Comma-separated items on the top level of a bracket's content,
  * without comments.
  */
-const splitTopLevel = (content: string) =>
+export const splitTopLevel = (content: string) =>
     topLevelItemRanges(content).map(({ start, end }) =>
         content.slice(start, end)
     );
@@ -705,19 +706,24 @@ const dependencyBinding = (
 };
 
 /**
- * What a consumer imports the module's type from: a use case of its own
- * context through the barrel of its folder, anything else, use cases of
- * other contexts included, from the file.
+ * What a consumer imports the module's type from: a module with a folder,
+ * of its own context or the Shared Kernel through the barrel of its folder,
+ * anything else, handlers of other contexts included, from the file.
  */
 export const typeImportTarget = (
     fromFile: string,
     { kind, typeFile }: Pick<WiredModule, 'kind' | 'typeFile'>
 ) => {
     const folder = path.dirname(typeFile);
-    return kind === 'use-cases' &&
-        boundedContextLocation(fromFile)?.name ===
-            boundedContextLocation(typeFile)?.name &&
-        path.basename(typeFile) === `${path.basename(folder)}-use-case.ts` &&
+    const targetContext = boundedContextLocation(typeFile)?.name;
+    const inModuleFolder = Object.values(folderedKinds).some(
+        ({ wiring, suffix }) =>
+            wiring === kind &&
+            path.basename(typeFile) === `${path.basename(folder)}${suffix}.ts`
+    );
+    return inModuleFolder &&
+        (!targetContext ||
+            targetContext === boundedContextLocation(fromFile)?.name) &&
         new File(path.join(folder, 'index.ts')).exists
         ? folder
         : typeFile;

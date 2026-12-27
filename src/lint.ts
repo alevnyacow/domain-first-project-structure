@@ -13,6 +13,7 @@ const help = `Usage: df-lint [rootFolder]
 
 Reports what breaks the Domain-First rules in the project:
 bounded context isolation, layers, dependency rules (imports and wiring),
+modules outside their own folders,
 React and Svelte modules, and reading the time or environment variables without
 the clock and config ports.
 rootFolder defaults to the one in domain-first.project-structure.config.json,

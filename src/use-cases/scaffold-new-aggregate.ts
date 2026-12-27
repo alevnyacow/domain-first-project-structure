@@ -4,10 +4,6 @@ import {
     createImplementation,
     inMemoryRepositoryWiring
 } from '../implementations';
-import {
-    scaffoldIntegrationSpec,
-    wantsIntegrationTests
-} from '../integration-tests';
 import { confirm, input } from '../interaction';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import {
@@ -27,8 +23,6 @@ export const scaffoldNewAggregateUseCase = async (
     });
 
     const aggregateNaming = new UnknownFormatNaming(aggregateName);
-
-    const scaffoldUnitTests = Boolean(ConfigFile.backend.testingLibrary);
 
     const withRepository = await confirm({
         key: 'withRepository',
@@ -71,28 +65,6 @@ export class ${aggregateNaming.ClassName} extends domainType() {
         `export * from './${aggregateNaming.fileName}.aggregate-root'`
     );
 
-    if (scaffoldUnitTests) {
-        aggregatesFolder.createFile(
-            `${aggregateNaming.fileName}.aggregate-root.spec.ts`,
-            `
-import { describe, test, expect, beforeEach } from '${ConfigFile.backend.testingLibrary}'
-import { ${aggregateNaming.ClassName} } from './${aggregateNaming.fileName}.aggregate-root'
-
-let ${aggregateNaming.variableName}: ${aggregateNaming.ClassName}
-
-beforeEach(() => {
-    ${aggregateNaming.variableName} = ${withTypes ? `${aggregateNaming.ClassName}.of({})` : `new ${aggregateNaming.ClassName}()`}
-})
-
-describe('${aggregateNaming.withSpaces}', () => {
-    test('can be instantiated via ${withTypes ? 'of' : 'constructor'}', () => {
-        expect(${aggregateNaming.variableName}).toBeDefined()
-    })
-})
-            `.trim()
-        );
-    }
-
     if (withRepository) {
         /**
          * Domain logic
@@ -114,10 +86,6 @@ describe('${aggregateNaming.withSpaces}', () => {
             'repositories'
         );
         const infrastructureImplementationType = primary.label;
-        const withIntegrationSpec = await wantsIntegrationTests(primary.label, {
-            entered: primary.entered,
-            save: primary.saveForFutureUse
-        });
 
         let addTestImplementation: boolean = false;
         let testImplementationType: string = '';
@@ -212,18 +180,6 @@ export const wire${aggregateNaming.ClassName}Repository = envBranchedWire(${envB
                     wireFile
                 )
             );
-
-            // After wiring: the spec builds the implementation through its factory.
-            if (withIntegrationSpec)
-                scaffoldIntegrationSpec(
-                    {
-                        kind: 'aggregate',
-                        name: aggregateNaming.fileName,
-                        ownerPath: boundedContextFolder.path
-                    },
-                    new UnknownFormatNaming(infrastructureImplementationType)
-                        .fileName
-                );
         }
     }
 };

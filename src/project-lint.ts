@@ -15,6 +15,13 @@ import {
     defaultDependencyRules,
     fileModuleKind
 } from './dependency-rules';
+import {
+    flatModules,
+    folderedKinds,
+    folderedModuleOf,
+    moduleFolder,
+    ownerPaths
+} from './module-layout';
 import { frontendLogicNaming } from './react-module-move';
 import { compilerOption } from './tsconfig';
 import {
@@ -197,15 +204,26 @@ const baseName = (file: string) => path.basename(file).replace(/\.[^.]+$/, '');
  * An implementation importing its own contract:
  * `prisma-order-repository` → `order-repository`.
  */
-const isOwnContract = (file: string, target: string) =>
-    baseName(file).endsWith(`-${baseName(target)}`);
+const isOwnContract = (file: string, target: string, to: string[]) => {
+    const module = folderedModuleOf(to);
+    // The folder of a module: its barrel
+    const contracts = [
+        baseName(target),
+        ...(module && to.length === 3
+            ? [`${module.name}${folderedKinds[module.kind].suffix}`]
+            : [])
+    ];
+    return contracts.some((contract) =>
+        baseName(file).endsWith(`-${contract}`)
+    );
+};
 
-/** Files of one use case folder are one module. */
-const inSameUseCase = (from: string[], to: string[]) =>
-    from[1] === 'use-cases' &&
-    to[1] === 'use-cases' &&
-    from.length > 3 &&
-    from[2] === to[2];
+/** Files of one module's folder are one module. */
+const inSameModule = (from: string[], to: string[]) => {
+    const own = from.length > 3 ? folderedModuleOf(from) : undefined;
+    const other = folderedModuleOf(to);
+    return !!own && own.kind === other?.kind && own.name === other.name;
+};
 
 /**
  * A file under `infrastructure/helpers/`: the first folder is its
@@ -586,8 +604,11 @@ const importViolations = (
             if (fromKind && toKind) {
                 if (
                     !rules[fromKind].has(toKind) &&
-                    !(fromKind === toKind && isOwnContract(file, target)) &&
-                    !inSameUseCase(from.segments, to.segments)
+                    !(
+                        fromKind === toKind &&
+                        isOwnContract(file, target, to.segments)
+                    ) &&
+                    !inSameModule(from.segments, to.segments)
                 ) {
                     report(
                         'dependencies',
@@ -742,6 +763,27 @@ const directReadViolations = (projectRoot: string, rootFolder: string) => {
         });
 };
 
+/**
+ * Modules lying outside a folder of their own. `df-scaffold` and
+ * `df-refactor` stop in a project that has one.
+ */
+const moduleFolderViolations = (projectRoot: string, rootFolder: string) =>
+    ownerPaths(path.resolve(projectRoot, rootFolder)).flatMap((owner) =>
+        flatModules(owner).map(
+            ({ kind, name }): Violation => ({
+                check: 'module-folders',
+                rule: 'a module outside its own folder (run npx df-upgrade to move it):',
+                file: path.join(
+                    owner,
+                    path.dirname(moduleFolder(kind, name)),
+                    `${name}${folderedKinds[kind].suffix}.ts`
+                ),
+                line: 1,
+                text: `belongs in ${moduleFolder(kind, name)}/`
+            })
+        )
+    );
+
 export type LintOptions = {
     rules?: DependencyRules;
     /**
@@ -758,7 +800,8 @@ export const lintProject = (
     [
         ...importViolations(projectRoot, rootFolder, rules),
         ...wiringViolations(projectRoot, rootFolder, rules),
-        ...directReadViolations(projectRoot, rootFolder)
+        ...directReadViolations(projectRoot, rootFolder),
+        ...moduleFolderViolations(projectRoot, rootFolder)
     ].filter((x) => checks[x.check] !== false);
 
 /**

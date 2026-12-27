@@ -4,12 +4,11 @@ import { File, Folder, withoutOverwrites } from '../file-system';
 import { confirm } from '../interaction';
 import { usesNext } from '../next-app';
 import { ProjectRoot } from '../project-root';
+import { restAdapterWireFile } from '../rest-adapter-wire';
 import { type RestAdapter, restAdapters } from '../rest-adapters';
+import { findRestEndpointGenerator } from '../rest-endpoint-generator-files';
 import { usesSvelteKit } from '../sveltekit-app';
-import {
-    findRestEndpointGenerator,
-    scaffoldRestEndpointGenerator
-} from '../use-cases/rest-endpoint-generator';
+import { scaffoldRestEndpointGenerator } from '../use-cases/rest-endpoint-generator';
 import { relativeImport } from '../wiring';
 import { missingPackages } from './missing-domain-first-packages';
 
@@ -128,12 +127,27 @@ export const scaffoldRestEndpointGeneratorFiles = ({
     if (!adapter) return [];
     const { adapter: adapterName, package: packageName } =
         restAdapters[adapter];
+    const adapterWire = new File(
+        restAdapterWireFile(
+            path.join(
+                root,
+                ConfigFile.Instance.data.project.rootFolder,
+                'shared-kernel'
+            )
+        )
+    );
+    const connected =
+        adapterWire.exists && adapterWire.data.includes(adapterName);
     return [
         ...missingPackages([packageName]),
         ...routeNotes,
-        ...(generatorExisted
+        ...(generatorExisted && !connected
             ? [
-                  `the existing endpoint generator was kept — pass ${adapterName} from ${packageName} to its createEndpoint calls`
+                  `the existing endpoint generator was kept — ${
+                      adapterWire.exists
+                          ? `use ${adapterName} from ${packageName} in shared-kernel/wiring/presentation-services/wire-rest-adapter.ts`
+                          : `pass ${adapterName} from ${packageName} to its createEndpoint calls`
+                  }`
               ]
             : [])
     ];
@@ -147,9 +161,10 @@ export const addRestEndpointGenerator = async (): Promise<string[]> =>
 export const restEndpointGeneratorApplied = () =>
     Boolean(
         findRestEndpointGenerator(
-            new Folder(new ProjectRoot().path).subitem([
+            path.join(
+                new ProjectRoot().path,
                 ConfigFile.Instance.data.project.rootFolder,
                 'shared-kernel'
-            ])
+            )
         )
     );

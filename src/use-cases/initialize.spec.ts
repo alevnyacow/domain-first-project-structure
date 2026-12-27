@@ -91,7 +91,7 @@ test('initial setup visits project, backend, frontend in order and can defer all
 test('backend setup writes every default dependency list and enabled lint check into the config', async () => {
     answer({
         'Scaffold in-memory DB for test implementations': false,
-        'Scaffold unit tests': false
+        'Use a testing library for specs': false
     });
     await initializeUseCase('backend');
     await persist();
@@ -182,7 +182,7 @@ test('frontend-only setup can be followed by backend setup, preserving frontend 
     answer({
         '@domain-first packages': ['@domain-first/wire'],
         'Scaffold in-memory DB for test implementations': true,
-        'Scaffold unit tests': true
+        'Use a testing library for specs': true
     });
     await initializeUseCase('backend');
     const config = await persist();
@@ -237,8 +237,8 @@ test('existing config prompts for one section, pre-fills its settings and keeps 
         '@domain-first packages',
         'envBranchedWire branches:',
         'Scaffold in-memory DB for test implementations',
-        'Scaffold unit tests',
-        'Unit testing library:'
+        'Use a testing library for specs',
+        'Testing library:'
     ]);
     expect(ConfigFile.backend.testingLibrary).toBe('bun:test');
     expect(ConfigFile.backend.domainFirstPackages).toEqual([
@@ -279,7 +279,7 @@ test('Next.js setup asks once after choosing frontend and creates the Next adapt
         'Configure backend now?': true,
         '@domain-first packages': ['@domain-first/wire'],
         'Scaffold in-memory DB for test implementations': false,
-        'Scaffold unit tests': false,
+        'Use a testing library for specs': false,
         'Configure frontend now?': true,
         'Frontend framework:': 'next',
         [nextAdapterPrompt]: true,
@@ -303,7 +303,10 @@ test('Next.js setup asks once after choosing frontend and creates the Next adapt
         prompts.indexOf('Frontend framework:')
     );
     const generator = fs.readFileSync(
-        path.join(project, generatorPath),
+        path.join(
+            project,
+            'src/shared-kernel/wiring/presentation-services/wire-rest-adapter.ts'
+        ),
         'utf8'
     );
     expect(generator).toContain(
@@ -356,7 +359,7 @@ test('React selection skips the Next question even when next is installed', asyn
         'Configure backend now?': true,
         '@domain-first packages': ['@domain-first/handlers-rest'],
         'Scaffold in-memory DB for test implementations': false,
-        'Scaffold unit tests': false,
+        'Use a testing library for specs': false,
         'Configure frontend now?': true,
         'Frontend framework:': 'react',
         'Use Storybook': false
@@ -407,7 +410,7 @@ test('Next.js frontend with deferred backend connects REST when backend is confi
     answer({
         [nextAdapterPrompt]: true,
         'Scaffold in-memory DB for test implementations': false,
-        'Scaffold unit tests': false
+        'Use a testing library for specs': false
     });
     const steps = await initializeUseCase('backend');
     await persist();
@@ -544,7 +547,7 @@ const envWirePath = () =>
 const backendAnswers = {
     '@domain-first packages': ['@domain-first/wire'],
     'Scaffold in-memory DB for test implementations': false,
-    'Scaffold unit tests': false
+    'Use a testing library for specs': false
 };
 
 test('default wire branches save nothing and select the branch by NODE_ENV', async () => {
@@ -701,7 +704,7 @@ test('SvelteKit setup connects handlers-svelte, its catch-all route and SvelteKi
         'Configure backend now?': true,
         '@domain-first packages': ['@domain-first/wire'],
         'Scaffold in-memory DB for test implementations': false,
-        'Scaffold unit tests': false,
+        'Use a testing library for specs': false,
         'Configure frontend now?': true,
         'Frontend framework:': 'sveltekit',
         [svelteAdapterPrompt]: true,
@@ -724,7 +727,13 @@ test('SvelteKit setup connects handlers-svelte, its catch-all route and SvelteKi
         prompts.filter((message) => message === svelteAdapterPrompt)
     ).toHaveLength(1);
     expect(
-        fs.readFileSync(path.join(project, generatorPath), 'utf8')
+        fs.readFileSync(
+            path.join(
+                project,
+                'src/shared-kernel/wiring/presentation-services/wire-rest-adapter.ts'
+            ),
+            'utf8'
+        )
     ).toContain(
         "import { svelteAdapter } from '@domain-first/handlers-svelte'"
     );

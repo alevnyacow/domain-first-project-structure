@@ -2,11 +2,8 @@ import { ConfigFile } from '../config-file';
 import { hasNeighboringBoundedContext } from '../context-dependencies';
 import type { Folder } from '../file-system';
 import { createImplementation } from '../implementations';
-import {
-    scaffoldIntegrationSpec,
-    wantsIntegrationTests
-} from '../integration-tests';
 import { confirm, input } from '../interaction';
+import { createFolderedModule } from '../module-layout';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import {
     envBranchedWireArgument,
@@ -27,12 +24,10 @@ export const scaffoldNewApplicationPort = async (
         'application-ports'
     ]);
 
-    const applicationPortsFolder = boundedContextFolder.subitem([
-        'application',
-        'ports'
-    ]);
-    applicationPortsFolder.createFile(
-        `${naming.fileName}.ts`,
+    createFolderedModule(
+        boundedContextFolder,
+        'port',
+        naming.fileName,
         `
 export abstract class ${naming.ClassName} {
 
@@ -51,10 +46,6 @@ export abstract class ${naming.ClassName} {
         }
     );
     const implementationType = primary.label;
-    const withIntegrationSpec = await wantsIntegrationTests(primary.label, {
-        entered: primary.entered,
-        save: primary.saveForFutureUse
-    });
 
     const addTestImplementation =
         offersTestImplementation() &&
@@ -135,16 +126,5 @@ export const wire${naming.ClassName} = envBranchedWire(${envBranchedWireArgument
         );
 
         await wireNewModuleDependencies(boundedContextFolder, wireFile);
-
-        // After wiring: the spec builds the implementation through its factory.
-        if (withIntegrationSpec)
-            scaffoldIntegrationSpec(
-                {
-                    kind: 'port',
-                    name: naming.fileName,
-                    ownerPath: boundedContextFolder.path
-                },
-                new UnknownFormatNaming(implementationType).fileName
-            );
     }
 };

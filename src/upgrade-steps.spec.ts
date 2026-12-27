@@ -9,6 +9,7 @@ import {
     rstest,
     test
 } from '@rstest/core';
+import { isOutdatedConfig } from './config-file';
 import { discardPendingChanges, writePendingChanges } from './file-system';
 import {
     endpointFileLookup,
@@ -17,6 +18,15 @@ import {
     openapiExtractorPath,
     rootEndpointFileLookup
 } from './integrations/openapi-extractor';
+import {
+    configImport,
+    configTitle,
+    integrationInclude,
+    legacyConfigImport,
+    legacyConfigTitle,
+    legacyIntegrationInclude,
+    testcontainersVitestConfig
+} from './integrations/testcontainers';
 import { planUpgrade, type UpgradeStep } from './upgrade-steps';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'df-upgrade-'));
@@ -233,7 +243,9 @@ test('context-root endpoints of 8.5 move to (root) with their wires and imports'
     const { planned, changed, config } = await planUpgrade(current);
     expect(planned.map(({ step }) => step.id)).toEqual([
         'rest-root-controller',
-        'openapi-extractor-root'
+        'openapi-extractor-root',
+        'module-folders',
+        'module-barrel-imports'
     ]);
     expect(planned[0].changes).toContain(
         `${posts}/presentation/rest/_id_/GET.ts → ${posts}/presentation/rest/(root)/_id_/GET.ts`
@@ -246,10 +258,10 @@ test('context-root endpoints of 8.5 move to (root) with their wires and imports'
     expect(exists(`${rest}/GET.ts`)).toBe(false);
     expect(exists(`${rest}/_id_`)).toBe(false);
     expect(read(`${rest}/(root)/GET.ts`)).toContain(
-        "from '../../../application/queries/posts-query'"
+        "from '../../../application/queries/posts'"
     );
     expect(read(`${rest}/(root)/_id_/GET.ts`)).toContain(
-        "from '../../../../application/queries/posts-query'"
+        "from '../../../../application/queries/posts'"
     );
     expect(read(`${rest}/comments/GET.ts`)).toBe(
         'export class CommentsGetEndpoint {}'
@@ -275,10 +287,10 @@ test('context-root endpoints of 8.5 move to (root) with their wires and imports'
     expect((await planUpgrade(current)).planned).toEqual([]);
 });
 
-test('declined layout steps change nothing', async () => {
+test('declined layout steps change nothing but the required ones', async () => {
     legacyLayout();
-    const { changed } = await planUpgrade(current, () => false);
-    expect(changed).toBe(false);
+    const { planned } = await planUpgrade(current, () => false);
+    expect(planned.map(({ step }) => step.id)).toEqual(['module-folders']);
     writePendingChanges();
     expect(exists(`${posts}/presentation/rest/GET.ts`)).toBe(true);
     expect(exists(`${posts}/presentation/rest/(root)`)).toBe(false);
@@ -309,7 +321,9 @@ test('an extractor changed by hand is left to the user', async () => {
     const { planned } = await planUpgrade(current);
     expect(planned.map(({ step }) => step.id)).toEqual([
         'rest-root-controller',
-        'openapi-extractor-manual'
+        'openapi-extractor-manual',
+        'module-folders',
+        'module-barrel-imports'
     ]);
 });
 
@@ -328,4 +342,50 @@ test('context-root wires missing from the re-exports still reach restHandlers', 
     expect(read('src/presentation/rest/wires.ts')).toBe(
         [`${sharedWire('comments')};`, sharedWire('(root)')].join('\n')
     );
+});
+
+test('the types that got integration specs leave the config', async () => {
+    const config = {
+        project: { rootFolder: 'src' },
+        backend: {
+            domainFirstPackages: [],
+            implementations: {
+                queries: { primary: ['prisma'], test: [] },
+                integrationTests: ['prisma']
+            }
+        }
+    };
+    expect(isOutdatedConfig(config)).toBe(true);
+    const upgraded = await planUpgrade(config);
+    expect(upgraded.planned.map(({ step }) => step.id)).toEqual([
+        'integration-test-types'
+    ]);
+    expect(upgraded.config?.backend?.implementations).toEqual({
+        queries: { primary: ['prisma'], test: [] }
+    });
+    expect(isOutdatedConfig(upgraded.config)).toBe(false);
+});
+
+test('test:integration of 10.x learns the specs next to modules', async () => {
+    const file = 'specs/integration/vitest.config.ts';
+    const generated = testcontainersVitestConfig('src', false);
+    const legacy = generated
+        .replace(integrationInclude('src'), legacyIntegrationInclude)
+        .replace(configTitle, legacyConfigTitle)
+        .replace(configImport, legacyConfigImport);
+    expect(legacy).not.toBe(generated);
+    write(file, legacy);
+    expect((await planUpgrade(current, () => false)).changed).toBe(false);
+    const { planned } = await planUpgrade(current);
+    expect(planned.map(({ step }) => step.id)).toEqual(['integration-config']);
+    writePendingChanges();
+    expect(read(file)).toBe(generated);
+    expect((await planUpgrade(current)).planned).toEqual([]);
+
+    write(file, "export default { test: { include: ['mine/**'] } }");
+    const manual = await planUpgrade(current);
+    expect(manual.changed).toBe(false);
+    expect(manual.planned.map(({ step }) => step.id)).toEqual([
+        'integration-config-manual'
+    ]);
 });

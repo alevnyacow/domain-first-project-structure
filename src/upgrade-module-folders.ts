@@ -1,73 +1,70 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { boundedContextLocation } from './context-dependencies';
 import { File } from './file-system';
 import {
-    codeExtension,
-    projectImports,
-    stageModuleMove,
-    toPosix
-} from './module-move';
+    flatModules,
+    folderedKinds,
+    folderedModuleOf,
+    moduleFolder,
+    moduleIndex,
+    ownerPaths,
+    unindexedModules
+} from './module-layout';
+import { codeExtension, projectImports, stageModuleMove } from './module-move';
 import { ProjectRoot } from './project-root';
-import { contextFolders, relative } from './upgrade-rest-root';
+import { relative, rootFolderOf } from './upgrade-rest-root';
 import type { UpgradeContext, UpgradeStep } from './upgrade-steps';
-import {
-    folderOfUseCase,
-    indexOfUseCase,
-    legacyUseCases,
-    unindexedUseCases
-} from './use-case-layout';
 
-const useCaseChanges = (context: UpgradeContext) => {
+const owners = (context: UpgradeContext) => {
+    const rootFolder = rootFolderOf(context);
+    return rootFolder
+        ? ownerPaths(path.join(new ProjectRoot().path, rootFolder))
+        : [];
+};
+
+const moduleChanges = (context: UpgradeContext) => {
     const moves = new Map<string, string>();
     const indexes: { file: string; content: string }[] = [];
-    for (const contextFolder of contextFolders(context)) {
-        const legacy = legacyUseCases(contextFolder);
-        for (const { name, files } of legacy)
+    for (const owner of owners(context)) {
+        const legacy = flatModules(owner);
+        for (const { kind, name, files } of legacy)
             for (const file of files)
                 moves.set(
                     file,
                     path.join(
-                        contextFolder,
-                        folderOfUseCase(name),
+                        owner,
+                        moduleFolder(kind, name),
                         path.basename(file)
                     )
                 );
-        for (const name of new Set([
-            ...legacy.map((useCase) => useCase.name),
-            ...unindexedUseCases(contextFolder)
-        ]))
-            indexes.push({
-                file: path.join(
-                    contextFolder,
-                    folderOfUseCase(name),
-                    'index.ts'
-                ),
-                content: indexOfUseCase(name)
-            });
+        for (const { kind, name } of [...legacy, ...unindexedModules(owner)]) {
+            const file = path.join(owner, moduleFolder(kind, name), 'index.ts');
+            if (!indexes.some((index) => index.file === file))
+                indexes.push({ file, content: moduleIndex(kind, name) });
+        }
     }
     return { moves, indexes };
 };
 
-export const useCaseFoldersStep: UpgradeStep = {
-    id: 'use-case-folders',
+export const moduleFoldersStep: UpgradeStep = {
+    id: 'module-folders',
     kind: 'required',
-    title: 'Move every use case to its own folder, application/use-cases/<name>/',
-    detect: (context) => useCaseChanges(context).indexes.length > 0,
+    title: 'Move every application module and domain service to its own folder',
+    detect: (context) => moduleChanges(context).indexes.length > 0,
     plan: (context) => {
-        const { moves, indexes } = useCaseChanges(context);
+        const { moves, indexes } = moduleChanges(context);
         return [
             ...[...moves].map(
                 ([from, to]) => `${relative(from)} → ${relative(to)}`
             ),
             ...indexes.map(
-                ({ file }) => `${relative(file)}: re-exports the use case`
+                ({ file }) => `${relative(file)}: re-exports the module`
             ),
             ...(moves.size ? ['Imports of the moved files are rewritten'] : [])
         ];
     },
     apply: (context) => {
-        const { moves, indexes } = useCaseChanges(context);
+        const { moves, indexes } = moduleChanges(context);
         for (const [from, to] of moves)
             if (fs.existsSync(to))
                 throw new Error(
@@ -104,16 +101,20 @@ const namedImport =
     /(\b(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*)(['"])([^'"\n]+)\3/g;
 
 /**
- * Files of a context with their imports of its use case files turned into
- * imports of the use case folders. Left as they are: the use case's own
+ * Files of a context or the Shared Kernel with their imports of its
+ * modules' files, and of those of the Shared Kernel, turned
+ * into imports of the module folders. Left as they are: the module's own
  * files, wiring, and folders whose `index.ts` doesn't re-export everything.
  */
 const barrelImports = (context: UpgradeContext) => {
-    const contexts = contextFolders(context);
+    const allOwners = owners(context);
+    const ownerOf = (file: string) =>
+        allOwners.find((owner) => file.startsWith(`${owner}${path.sep}`));
+    const [sharedKernel] = allOwners;
     const { codeFiles, resolve, specifierFor } = projectImports(
         new ProjectRoot().path
     );
-    const reExported = (folder: string) => {
+    const reExported = (folder: string, content: string) => {
         const index = new File(path.join(folder, 'index.ts'));
         return (
             index.exists &&
@@ -123,46 +124,54 @@ const barrelImports = (context: UpgradeContext) => {
                         .trim()
                         .replace(/;$/, '')
                         .replaceAll('"', "'")
-                        .replace(/\.[cm]?[jt]s'$/, "'") ===
-                    indexOfUseCase(path.basename(folder))
+                        .replace(/\.[cm]?[jt]s'$/, "'") === content
             )
         );
     };
     const changes = new Map<string, string>();
     for (const [file, content] of codeFiles) {
-        const contextFolder = contexts.find((folder) =>
-            file.startsWith(`${folder}${path.sep}`)
-        );
+        const owner = ownerOf(file);
         if (
-            !contextFolder ||
-            boundedContextLocation(file)?.segments[0] === 'wiring'
+            !owner ||
+            path.relative(owner, file).split(path.sep)[0] === 'wiring'
         )
             continue;
         const next = content.replace(
             namedImport,
             (statement, start, names, quote, specifier) => {
                 const resolution = resolve(specifier, file);
-                const [, name, extension] =
-                    (resolution &&
-                        toPosix(
-                            path.relative(contextFolder, resolution.resolved)
-                        ).match(
-                            /^application\/use-cases\/([^/]+)\/\1-use-case(\.[cm]?[jt]s)?$/
-                        )) ??
-                    [];
-                if (!resolution || !name || /\bdefault\b/.test(names))
+                const target = resolution?.resolved;
+                const targetOwner = target && ownerOf(target);
+                if (
+                    !resolution ||
+                    !targetOwner ||
+                    (targetOwner !== owner && targetOwner !== sharedKernel) ||
+                    /\bdefault\b/.test(names)
+                )
                     return statement;
-                const folder = path.join(contextFolder, folderOfUseCase(name));
+                const segments = path
+                    .relative(targetOwner, target)
+                    .split(path.sep);
+                const module = folderedModuleOf(segments);
+                const extension = target.match(/\.[cm]?[jt]s$/)?.[0];
+                if (
+                    !module ||
+                    segments.length !== 4 ||
+                    path.basename(target, extension) !==
+                        `${module.name}${folderedKinds[module.kind].suffix}`
+                )
+                    return statement;
+                const folder = path.dirname(target);
                 if (
                     file.startsWith(`${folder}${path.sep}`) ||
-                    !reExported(folder)
+                    !reExported(folder, moduleIndex(module.kind, module.name))
                 )
                     return statement;
                 // ESM specifiers with extensions don't resolve folders
-                const target = extension
+                const barrel = extension
                     ? path.join(folder, `index${extension}`)
                     : folder;
-                return `${start}${quote}${specifierFor(file, target, resolution.alias)}${quote}`;
+                return `${start}${quote}${specifierFor(file, barrel, resolution.alias)}${quote}`;
             }
         );
         if (next !== content) changes.set(file, next);
@@ -170,15 +179,14 @@ const barrelImports = (context: UpgradeContext) => {
     return changes;
 };
 
-export const useCaseBarrelImportsStep: UpgradeStep = {
-    id: 'use-case-barrel-imports',
+export const moduleBarrelImportsStep: UpgradeStep = {
+    id: 'module-barrel-imports',
     kind: 'optional',
-    title: 'Import use cases of the same context from their folders',
+    title: 'Import modules of the same context from their folders',
     detect: (context) => barrelImports(context).size > 0,
     plan: (context) =>
         [...barrelImports(context).keys()].map(
-            (file) =>
-                `${relative(file)}: use-cases/<name>/<name>-use-case → use-cases/<name>`
+            (file) => `${relative(file)}: <kind>/<name>/<file> → <kind>/<name>`
         ),
     apply: (context) => {
         for (const [file, content] of barrelImports(context))

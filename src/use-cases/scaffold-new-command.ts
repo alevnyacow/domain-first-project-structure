@@ -1,11 +1,8 @@
 import { ConfigFile } from '../config-file';
 import type { Folder } from '../file-system';
 import { createImplementation } from '../implementations';
-import {
-    scaffoldIntegrationSpec,
-    wantsIntegrationTests
-} from '../integration-tests';
 import { confirm, input } from '../interaction';
+import { createFolderedModule } from '../module-layout';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import {
     envBranchedWireArgument,
@@ -16,11 +13,6 @@ import { promptImplementationType } from './prompt-implementation-type';
 import { wireNewModuleDependencies } from './wire-dependency';
 
 export const scaffoldNewCommand = async (boundedContextFolder: Folder) => {
-    const commandsFolder = boundedContextFolder.subitem([
-        'application',
-        'commands'
-    ]);
-
     const commandName = await input({ key: 'name', message: 'Name: ' });
     const naming = new UnknownFormatNaming(commandName);
     const primary = await promptImplementationType(
@@ -28,10 +20,6 @@ export const scaffoldNewCommand = async (boundedContextFolder: Folder) => {
         'commands'
     );
     const implementationType = primary.label;
-    const withIntegrationSpec = await wantsIntegrationTests(primary.label, {
-        entered: primary.entered,
-        save: primary.saveForFutureUse
-    });
 
     let addTestImplementation: boolean = false;
     let testImplementationType: string = '';
@@ -76,8 +64,10 @@ export const scaffoldNewCommand = async (boundedContextFolder: Folder) => {
             '@domain-first/handlers'
         )
     ) {
-        commandsFolder.createFile(
-            `${naming.fileName}-command.ts`,
+        createFolderedModule(
+            boundedContextFolder,
+            'command',
+            naming.fileName,
             `
 import type { Handler } from '@domain-first/handlers'
 
@@ -90,8 +80,10 @@ export abstract class ${naming.ClassName}Command {
                     `.trim()
         );
     } else {
-        commandsFolder.createFile(
-            `${naming.fileName}-command.ts`,
+        createFolderedModule(
+            boundedContextFolder,
+            'command',
+            naming.fileName,
             `
 export abstract class ${naming.ClassName}Command {
 
@@ -137,16 +129,5 @@ export const wire${naming.ClassName}Command = envBranchedWire(${envBranchedWireA
             );
 
         await wireNewModuleDependencies(boundedContextFolder, wireFile);
-
-        // After wiring: the spec builds the implementation through its factory.
-        if (withIntegrationSpec)
-            scaffoldIntegrationSpec(
-                {
-                    kind: 'command',
-                    name: naming.fileName,
-                    ownerPath: boundedContextFolder.path
-                },
-                new UnknownFormatNaming(implementationType).fileName
-            );
     }
 };

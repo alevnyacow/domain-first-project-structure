@@ -81,8 +81,8 @@ const createProject = async (packages: string[], withInMemoryDb = true) => {
         'Configure project now?': true,
         'Configure backend now?': true,
         'Configure frontend now?': false,
-        'Scaffold unit tests': true,
-        'Unit testing library:': 'vitest'
+        'Use a testing library for specs': true,
+        'Testing library:': 'vitest'
     });
     await initializeUseCase();
     writePendingChanges();
@@ -242,29 +242,6 @@ for (const [kind, scaffold, Kind] of [
         ).toHaveLength(1);
     });
 }
-
-test('without wiring, an in-memory repository gets no unit spec, its aggregate root does', async () => {
-    const plain = await createProject([]);
-    answer({
-        'Aggregate name:': 'user',
-        'With Repository': true,
-        'Repository infrastructure implementation type:': 'in-memory',
-        'Add a test implementation for Repository': false
-    });
-    await scaffoldNewAggregateUseCase(plain.context);
-    writePendingChanges();
-
-    const aggregate = path.join(
-        plain.root,
-        'src/bounded-contexts/users/domain/aggregates/user'
-    );
-    expect(fs.existsSync(path.join(aggregate, 'user-repository.spec.ts'))).toBe(
-        false
-    );
-    expect(
-        fs.existsSync(path.join(aggregate, 'user.aggregate-root.spec.ts'))
-    ).toBe(true);
-});
 
 test('without the flag, in-memory implementations stay empty', async () => {
     const off = await createProject(['@domain-first/wire'], false);

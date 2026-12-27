@@ -6,11 +6,9 @@ When: one business action a user or system triggers that doesn't fit into a sing
 
 Prompts: name → {wire} `Dependencies:` (`../generators.md`; use cases never see use cases by default).
 
-- `<C>/application/use-cases/n/n-use-case.ts`: {handlers} schemas + `handle = defineHandler(...)`, else an empty class; spec next to it
-- `<C>/application/use-cases/n/index.ts`: re-exports the use case. Files of `<C>` import it from the folder (`application/use-cases/n`); its wire and spec, and `cross-context` adapters of other contexts, import `n/n-use-case`
+- `<C>/application/use-cases/n/n-use-case.ts`: {handlers} schemas + `handle = defineHandler(...)`, else an empty class
+- `<C>/application/use-cases/n/index.ts`: re-exports the use case (`../generators.md`, "Module folders")
 - {wire} `<C>/wiring/use-cases/wire-n-use-case.ts`
-
-`UPGRADE_REQUIRED` means the context keeps use cases of 9.x right in `use-cases/`: ask the project owner to run `npx df-upgrade`; don't move them by hand.
 
 Generate its dependencies (repositories, ports, commands, queries, application services) first, so `Dependencies:` lists them.
 
@@ -24,4 +22,4 @@ Generate its dependencies (repositories, ports, commands, queries, application s
 
 ## Test
 
-Extend the generated spec with handler tests via `handle(...)`, wired with test implementations (`NODE_ENV=test`).
+Add a spec ([add-test](add-test.md)) and test the scenarios through `handle(...)`.

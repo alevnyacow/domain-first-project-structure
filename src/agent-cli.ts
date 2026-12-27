@@ -8,7 +8,7 @@ import {
     backendRefactorOperationNames,
     requestSchemaFor
 } from './agent-requests';
-import { findBackendUnits, integrationSpecFile } from './backend-module-move';
+import { findBackendUnits } from './backend-module-move';
 import { boundedContextNames } from './bounded-contexts';
 import { ConfigFile } from './config-file';
 import { hasNeighboringBoundedContext } from './context-dependencies';
@@ -24,12 +24,17 @@ import {
     savedImplementations
 } from './implementation-choices';
 import { findContracts } from './implementations';
-import { integrationSpecsAvailable } from './integration-tests';
 import {
     assertAnswersConsumed,
     RequestError,
     runWithAnswers
 } from './interaction';
+import { assertModuleFolders } from './module-layout';
+import {
+    developmentOnlyReason,
+    findSpecTargets,
+    readWiringContext
+} from './module-specs';
 import { frameworkTitles } from './page-router';
 import { ProjectRoot } from './project-root';
 import {
@@ -38,6 +43,7 @@ import {
     frontendKindTitles,
     type ReactModuleKind
 } from './react-module-move';
+import { findRestEndpointGenerator } from './rest-endpoint-generator-files';
 import {
     endpointId,
     endpointLayout,
@@ -47,9 +53,9 @@ import {
 import { restControllers, rootControllerFolder } from './rest-layout';
 import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
-import { assertUseCaseFolders } from './use-case-layout';
 import {
     addIntegration,
+    addTestsUseCase,
     deleteBackendUnitUseCase,
     helperImplementationTypes,
     moveBackendUnitUseCase,
@@ -72,8 +78,14 @@ import {
 } from './use-cases';
 import { integrationDescriptions } from './use-cases/add-integration';
 import { rootControllerChoice } from './use-cases/prompt-endpoint-place';
-import { findRestEndpointGenerator } from './use-cases/rest-endpoint-generator';
 import { availableDependencies, findWiredModules } from './wiring';
+
+/**
+ * Version of the JSON protocol, raised when a change breaks its clients.
+ * 2: fields of integration specs are gone, `integrationSpecs` of the
+ * inventory is replaced by `tests`.
+ */
+const schemaVersion = 2;
 
 export type AgentRequest = {
     operation: string;
@@ -199,6 +211,13 @@ const precondition = (command: AgentCommand, request: AgentRequest) => {
             'BACKEND_NOT_CONFIGURED',
             'Ask the project owner to run df-init --section backend.'
         );
+    if (isBackendRequest(command, request))
+        assertModuleFolders(
+            path.join(
+                requireProject(),
+                ConfigFile.Instance.data.project.rootFolder
+            )
+        );
     const framework = frontendOf(command, request);
     if (framework && !ConfigFile.Instance.data.frontend?.[framework])
         throw new RequestError(
@@ -229,10 +248,9 @@ export const describeAgentCommand = (command: AgentCommand) => {
     );
     const relative = (file: string) =>
         path.relative(root!, file).split(path.sep).join('/');
-    const withIntegrationSpecs =
-        Boolean(config?.backend) && integrationSpecsAvailable();
+    const wiring = config?.backend ? readWiringContext() : undefined;
     return {
-        schemaVersion: 1,
+        schemaVersion,
         command,
         requestSchema: z.toJSONSchema(
             requestSchemaFor(command, configuredFrontend())
@@ -268,35 +286,22 @@ export const describeAgentCommand = (command: AgentCommand) => {
                           (unit) => ({
                               id: unitId(unit),
                               kind: unit.kind,
-                              implementations: unit.labels,
-                              ...(withIntegrationSpecs
-                                  ? {
-                                        integrationSpecs: unit.labels.flatMap(
-                                            (implementation) => {
-                                                const file =
-                                                    integrationSpecFile(
-                                                        unit,
-                                                        implementation
-                                                    );
-                                                return file
-                                                    ? [
-                                                          {
-                                                              implementation,
-                                                              file: relative(
-                                                                  file
-                                                              ),
-                                                              exists: fs.existsSync(
-                                                                  file
-                                                              )
-                                                          }
-                                                      ]
-                                                    : [];
-                                            }
-                                        )
-                                    }
-                                  : {})
+                              implementations: unit.labels
                           })
                       ),
+                      tests: wiring
+                          ? findSpecTargets(owner.folder.path).map(
+                                (target) => ({
+                                    id: target.id,
+                                    file: relative(target.specFile),
+                                    exists: fs.existsSync(target.specFile),
+                                    unavailable: target.unavailable,
+                                    developmentOnly: Boolean(
+                                        developmentOnlyReason(target, wiring)
+                                    )
+                                })
+                            )
+                          : [],
                       modules: findWiredModules(owner.folder.path).map(
                           (module) => ({
                               id: moduleId(module),
@@ -496,10 +501,11 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
                 '@domain-first/handlers-rest'
             ) ||
             !findRestEndpointGenerator(
-                new Folder(requireProject()).subitem([
+                path.join(
+                    requireProject(),
                     ConfigFile.Instance.data.project.rootFolder,
                     'shared-kernel'
-                ])
+                )
             )
         )
             throw new RequestError(
@@ -540,8 +546,6 @@ const executeScaffold = async (request: AgentRequest, owner: Folder) => {
     return actions[request.operation]();
 };
 const executeRefactor = async (request: AgentRequest, owner: Folder) => {
-    if (request.operation === 'move' || request.operation === 'delete')
-        assertUseCaseFolders(owner.path);
     if (
         (request.operation === 'move' || request.operation === 'delete') &&
         !findBackendUnits(owner.path).length &&
@@ -564,6 +568,7 @@ const executeRefactor = async (request: AgentRequest, owner: Folder) => {
         );
     const actions: Record<string, () => Promise<unknown>> = {
         'wire-dependency': () => wireDependency(owner),
+        'add-test': () => addTestsUseCase(owner),
         move: () => moveBackendUnitUseCase(owner),
         delete: () => deleteBackendUnitUseCase(owner)
     };
@@ -659,7 +664,7 @@ export const executeAgentRequest = async (
             else if (!(await savePendingChanges()))
                 throw new RequestError('CANCELLED', 'Nothing was written.');
             return {
-                schemaVersion: 1,
+                schemaVersion,
                 ok: true,
                 operation: request.operation,
                 dryRun: request.dryRun ?? false,
@@ -677,7 +682,7 @@ export const executeAgentRequest = async (
 };
 
 export const agentError = (error: unknown) => ({
-    schemaVersion: 1,
+    schemaVersion,
     ok: false,
     error: {
         code:

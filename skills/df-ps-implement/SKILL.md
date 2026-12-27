@@ -98,6 +98,10 @@ Pages, widgets, UI-kit components, shared hooks and stories, and how they reach 
 
 ## Tests
 
-- Generated specs only check construction. Extend them in the same file with behavior tests; what to test per unit: its unit file.
-- Integration specs in `specs/integration/` check that the factory builds the implementation. Replace `test.todo('works against the infrastructure')` with tests against the container (`DATABASE_URL`); run them with `npm run test:integration` (Docker).
-- Missing spec: create it from "Spec templates" or "Integration specs" in `df-ps-scaffold/references/generators.md` (exception 1). Don't re-run the generator: it would overwrite the implementation. Never delete generated specs.
+- One spec per module, next to it, describing its behavior. `npm test` runs it with test implementations, `npm run test:integration` runs the same spec with development ones against PostgreSQL in a container (Docker), except specs of the domain model (aggregate roots, entities, value objects, domain services) and of REST endpoints, which replace the handler and check only the translation between HTTP and it. Run both after changing a repository, command or query.
+- Create a spec only with `df-refactor`, `add-test` (`df-ps-scaffold/references/units/add-test.md`), then replace its `test.todo` (for an endpoint, fill its tables) with the scenarios of the approved plan.
+- Expectations come from the requirements, not from the implementation: never copy into a spec what the code happens to return. A failing spec is a reason to check the code first.
+- Use the ordinary `wireX()`, never the factory of one implementation, so the spec works in both environments.
+- Both runs share data between tests: each test creates its own with unique ids and checks only that. No "exactly 2 rows in the table".
+- `describe.runIf(process.env.NODE_ENV !== 'test')` only for what the test environment doesn't have: infrastructure services, modules without a test implementation, transactions, locks and database constraints.
+- Never delete existing specs, those in `specs/integration/` included.

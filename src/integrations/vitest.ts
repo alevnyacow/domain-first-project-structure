@@ -101,9 +101,9 @@ export const addVitest = async (): Promise<string[]> => {
             ? [`npm install --save-dev ${missing.join(' ')}`]
             : []),
         ...describeScripts(selected, {
-            test: 'run unit tests',
+            test: 'run specs in the test environment',
             'test:coverage':
-                'run unit tests with a V8 coverage report in coverage/'
+                'run specs in the test environment with a V8 coverage report in coverage/'
         })
     ];
 };

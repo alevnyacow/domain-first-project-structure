@@ -65,8 +65,9 @@ const setup = (
 
 const notes = [
     'Integration specs run against postgres:15 and get its address in DATABASE_URL. Change the image, credentials and connection string in specs/integration/global-setup.ts, and the variable name in specs/integration/setup-env.ts.',
+    'Specs next to modules run in both environments, and all of them share one database here: give each its own data.',
     'Docker must be running for integration specs.',
-    'npm run test:integration — run integration specs from specs/integration against PostgreSQL in a container'
+    'npm run test:integration — run the specs of modules and of specs/integration in the development environment, against PostgreSQL in a container'
 ];
 
 test('adds config, setup files, example spec and script with deferred writes', async () => {
@@ -77,7 +78,24 @@ test('adds config, setup files, example spec and script with deferred writes', a
     writePendingChanges();
 
     const config = fs.readFileSync(configPath, 'utf8');
-    expect(config).toContain("include: ['specs/integration/**/*.spec.ts']");
+    for (const pattern of [
+        'src/bounded-contexts/**/*.spec.ts',
+        'src/shared-kernel/**/*.spec.ts',
+        'specs/integration/**/*.spec.ts'
+    ])
+        expect(config).toContain(`'${pattern}'`);
+    expect(config).toContain(
+        "import { configDefaults, defineConfig } from 'vitest/config';"
+    );
+    // The domain model is pure; its repositories need the database
+    for (const kind of [
+        '.aggregate-root',
+        '.entity',
+        '.value-object',
+        '-domain-service'
+    ])
+        expect(config).toContain(`'**/*${kind}.spec.ts'`);
+    expect(config).not.toContain('repository');
     expect(config).toContain("env: { NODE_ENV: 'development' }");
     expect(config).not.toContain('@domain-first/handlers-next');
     const globalSetup = fs.readFileSync(globalSetupPath, 'utf8');

@@ -69,20 +69,24 @@ const run = async () => {
         return confirm({ message: 'Apply this optional step?', default: true });
     });
 
+    const manualNotes = planned
+        .filter(({ step }) => step.kind === 'manual')
+        .flatMap(({ changes }) => changes);
+
     if (!changed) {
-        console.log('Everything is up to date.');
+        if (!manualNotes.length) {
+            console.log('Everything is up to date.');
+            return;
+        }
+        console.log('Nothing to apply. Do it yourself:');
+        for (const note of manualNotes) console.log(`  ${note}`);
         return;
     }
 
     console.log('Upgrade plan:');
     for (const entry of planned.filter(({ step }) => step.kind !== 'manual'))
         printStep(entry);
-    const manual = [
-        ...planned
-            .filter(({ step }) => step.kind === 'manual')
-            .flatMap(({ changes }) => changes),
-        skillsNote
-    ];
+    const manual = [...manualNotes, skillsNote];
 
     if (dryRun) {
         console.log('\nDry run: nothing was written.');

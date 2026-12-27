@@ -21,7 +21,11 @@ const lint = (files: Record<string, string>, options?: LintOptions) => {
         });
         fs.writeFileSync(path.join(project, file), content);
     }
-    return lintProject(project, 'src', options).map((x) => ({
+    return lintProject(project, 'src', {
+        ...options,
+        // Its own test turns it on: the others keep modules short, without folders
+        checks: { 'module-folders': false, ...options?.checks }
+    }).map((x) => ({
         rule: x.rule,
         file: path.relative(project, x.file),
         line: x.line
@@ -32,6 +36,38 @@ const sales = 'src/bounded-contexts/sales';
 const billing = 'src/bounded-contexts/billing';
 
 describe('lintProject', () => {
+    test('modules lie in their own folders', () => {
+        const files = {
+            [`${sales}/application/queries/orders-query.ts`]: '',
+            [`${sales}/application/queries/orders-query.spec.ts`]: '',
+            [`${sales}/application/queries/totals/totals-query.ts`]: '',
+            [`${sales}/application/ports/payments.ts`]:
+                'export abstract class Payments {}',
+            [`${sales}/application/ports/types.ts`]:
+                'export type Money = number',
+            [`${sales}/domain/services/pricing-domain-service.ts`]: '',
+            [`${sales}/domain/services/rounding.ts`]: '',
+            'src/bounded-contexts/shop/orders/application/use-cases/pay-use-case.ts':
+                '',
+            'src/shared-kernel/application/services/audit-application-service.ts':
+                '',
+            'src/shared-kernel/infrastructure/services/db-infrastructure-service.ts':
+                ''
+        };
+        const rule =
+            'a module outside its own folder (run npx df-upgrade to move it):';
+        const found = lint(files, { checks: { 'module-folders': true } });
+        expect(found.map(({ file }) => file).sort()).toEqual([
+            `${sales}/application/ports/payments.ts`,
+            `${sales}/application/queries/orders-query.ts`,
+            `${sales}/domain/services/pricing-domain-service.ts`,
+            'src/bounded-contexts/shop/orders/application/use-cases/pay-use-case.ts',
+            'src/shared-kernel/application/services/audit-application-service.ts'
+        ]);
+        expect(new Set(found.map((x) => x.rule))).toEqual(new Set([rule]));
+        expect(lint(files)).toEqual([]);
+    });
+
     test('rejects foreign handlers from non-cross-context port implementations', () => {
         const files = Object.fromEntries(
             ['api', 'prisma', 'in-memory', 'stub', 'custom', 'in-process'].map(

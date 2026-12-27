@@ -108,7 +108,7 @@ The page arranges widgets; it doesn't style them. Layout goes into `pages/<name>
 
 ## The app root
 
-`QueryProvider` (`…/react/data-layer/query-provider.tsx`, from the Orval integration) must wrap every page whose widgets use the generated hooks. With Next.js, once in the root layout (app bootstrap, `df-ps-scaffold` rule 2, exception 5):
+`QueryProvider` (`…/react/data-layer/query-provider.tsx`, from the Orval integration) must wrap every page whose widgets use the generated hooks. With Next.js, once in the root layout (app bootstrap, `df-ps-scaffold` rule 2, exception 4):
 
 ```tsx
 import type { ReactNode } from "react";

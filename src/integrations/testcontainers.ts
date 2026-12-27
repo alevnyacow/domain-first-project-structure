@@ -1,27 +1,9 @@
 import path from 'node:path';
-import { boundedContextNames } from '../bounded-contexts';
 import { ConfigFile } from '../config-file';
-import { File, Folder } from '../file-system';
-import {
-    implementationKinds,
-    savedImplementations
-} from '../implementation-choices';
-import {
-    contractClassName,
-    contractWireFile,
-    findContracts,
-    implementationWireName
-} from '../implementations';
-import {
-    integrationTestTypes,
-    scaffoldIntegrationSpec,
-    setIntegrationTestTypes,
-    systemImplementationTypes
-} from '../integration-tests';
-import { checkbox } from '../interaction';
+import { File } from '../file-system';
+import { sourceSpecPatterns, unitOnlySpecPatterns } from '../module-specs';
 import { ProjectRoot } from '../project-root';
 import { envBranches } from '../wire-branches';
-import { wireBranches } from '../wiring';
 import { drizzleConfigPath, drizzleScripts } from './drizzle';
 import { addPackageScripts, describeScripts } from './package-scripts';
 import { prismaScripts } from './prisma';
@@ -32,7 +14,42 @@ export const testcontainersScripts = {
     'test:integration': `vitest run --config ${integrationFolder}/vitest.config.ts --reporter=dot --silent=passed-only`
 };
 
-export const testcontainersVitestConfig = (inlineHandlersNext: boolean) => {
+const specsInFolder = `'${integrationFolder}/**/*.spec.ts'`;
+
+export const configTitle =
+    '// Runs specs in the development environment, against PostgreSQL in a container, see global-setup.ts.';
+export const legacyConfigTitle =
+    '// Runs specs from this folder against PostgreSQL in a container, see global-setup.ts.';
+
+/** `include` of 10.x and earlier: only the specs of the folder. */
+export const legacyIntegrationInclude = `        include: [${specsInFolder}],`;
+
+/** Specs next to modules run here too, against development implementations. */
+export const integrationInclude = (rootFolder: string) =>
+    `        // Specs next to modules, which npm test runs in the test environment, and those of this folder
+        include: [
+${[
+    ...sourceSpecPatterns(rootFolder).map((pattern) => `'${pattern}'`),
+    specsInFolder
+]
+    .map((pattern) => `            ${pattern}`)
+    .join(',\n')}
+        ],
+        // The domain model is the same in every environment, REST endpoints are tested without their handlers: npm test is enough
+        exclude: [
+            ...configDefaults.exclude,
+${unitOnlySpecPatterns.map((pattern) => `            '${pattern}'`).join(',\n')}
+        ],`;
+
+export const configImport =
+    "import { configDefaults, defineConfig } from 'vitest/config';";
+export const legacyConfigImport =
+    "import { defineConfig } from 'vitest/config';";
+
+export const testcontainersVitestConfig = (
+    rootFolder: string,
+    inlineHandlersNext: boolean
+) => {
     const server = inlineHandlersNext
         ? `,
         server: {
@@ -43,9 +60,9 @@ export const testcontainersVitestConfig = (inlineHandlersNext: boolean) => {
         }`
         : '';
     return `import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+${configImport}
 
-// Runs specs from this folder against PostgreSQL in a container, see global-setup.ts.
+${configTitle}
 export default defineConfig({
     // Paths below are relative to the project root, not this folder
     root: fileURLToPath(new URL('../..', import.meta.url)),
@@ -53,7 +70,7 @@ export default defineConfig({
         tsconfigPaths: true
     },
     test: {
-        include: ['${integrationFolder}/**/*.spec.ts'],
+${integrationInclude(rootFolder)}
         // Development implementations work with the real database
         env: { NODE_ENV: 'development' },
         globalSetup: ['${integrationFolder}/global-setup.ts'],
@@ -182,82 +199,6 @@ const stageFile = (filePath: string, content: string) => {
     if (!file.exists || file.data !== content) file.data = content;
 };
 
-/**
- * Asks which saved primary types get integration specs, and stages the
- * missing specs of their existing primary implementations: those wired
- * in a branch other than the test one.
- */
-const configureIntegrationTests = async (root: string) => {
-    if (!ConfigFile.backend.domainFirstPackages.includes('@domain-first/wire'))
-        return;
-    const kindsOf = new Map<string, string[]>();
-    for (const kind of implementationKinds)
-        for (const label of savedImplementations(kind, 'primary'))
-            if (!systemImplementationTypes.has(label))
-                kindsOf.set(label, [...(kindsOf.get(label) ?? []), kind]);
-    const current = integrationTestTypes();
-    if (kindsOf.size) {
-        const selected = await checkbox<string>({
-            key: 'integrationTestTypes',
-            message: 'Integration tests for implementation types:',
-            choices: [...kindsOf].map(([value, kinds]) => ({
-                name: `${value} (${kinds.join(', ')})`,
-                value,
-                checked: current.includes(value)
-            }))
-        });
-        // Types the menu doesn't offer, e.g. cross-context, stay as listed.
-        const kept = current.filter((label) => !kindsOf.has(label));
-        const next = [...selected, ...kept];
-        if (
-            next.length !== current.length ||
-            next.some((label) => !current.includes(label))
-        )
-            setIntegrationTestTypes(next);
-    }
-    const types = integrationTestTypes();
-    if (!types.length) return;
-    const testBranch = envBranches().test;
-
-    const source = new Folder(root).subitem([
-        ConfigFile.Instance.data.project.rootFolder
-    ]);
-    const owners = [
-        source.subitem(['shared-kernel']),
-        ...boundedContextNames(source.subitem(['bounded-contexts']).path).map(
-            (name) => source.subitem(['bounded-contexts', ...name.split('/')])
-        )
-    ];
-    for (const owner of owners) {
-        for (const unit of findContracts(owner.path)) {
-            const wireFile = new File(
-                path.join(owner.path, contractWireFile(unit))
-            );
-            if (!wireFile.exists) continue;
-            let wired: Map<string, string>;
-            try {
-                wired = wireBranches(
-                    wireFile.data,
-                    `wire${contractClassName(unit)}`
-                );
-            } catch {
-                continue;
-            }
-            const primaryWires = new Set(
-                [...wired]
-                    .filter(([branch]) => branch !== testBranch)
-                    .map(([, wire]) => wire)
-            );
-            for (const label of unit.labels)
-                if (
-                    types.includes(label) &&
-                    primaryWires.has(implementationWireName(label))
-                )
-                    scaffoldIntegrationSpec(unit, label);
-        }
-    }
-};
-
 export const addTestcontainers = async (): Promise<string[]> => {
     const config = ConfigFile.Instance.data;
     const root = new ProjectRoot().path;
@@ -299,6 +240,7 @@ export const addTestcontainers = async (): Promise<string[]> => {
     stageFile(
         path.join(folder, 'vitest.config.ts'),
         testcontainersVitestConfig(
+            config.project.rootFolder,
             Boolean(dependencies['@domain-first/handlers-next'])
         )
     );
@@ -321,8 +263,6 @@ export const addTestcontainers = async (): Promise<string[]> => {
             excludedFromUnitTests = true;
         }
     }
-
-    await configureIntegrationTests(root);
 
     const missing = ['vitest', 'testcontainers', 'dotenv'].filter(
         (name) => !dependencies[name]
@@ -347,9 +287,10 @@ export const addTestcontainers = async (): Promise<string[]> => {
                   `${integrationFolder} runs with NODE_ENV=development and ${integrationFolder}/setup-env.ts requires it, but your envBranchedWire branches are custom: make currentBranch in shared-kernel/wiring/env-branched-wire.ts return the branch for integration specs, and adjust setup-env.ts.`
               ]
             : []),
+        'Specs next to modules run in both environments, and all of them share one database here: give each its own data.',
         'Docker must be running for integration specs.',
         ...describeScripts(selected, {
-            'test:integration': `run integration specs from ${integrationFolder} against PostgreSQL in a container`
+            'test:integration': `run the specs of modules and of ${integrationFolder} in the development environment, against PostgreSQL in a container`
         })
     ];
 };

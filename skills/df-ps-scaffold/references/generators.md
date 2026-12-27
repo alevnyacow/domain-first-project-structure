@@ -2,11 +2,11 @@
 
 Use the JSON interface described in [agent-mode.md](agent-mode.md), with the complete operation map in [agent-operations.md](agent-operations.md). Prompts below are what a generator asks interactively; JSON requests carry the same answers as fields. Generated files and implementation rules are the same.
 
-What every generator shares: notation, the `Dependencies:` step, env-branched wiring, spec templates and integration specs. Prompts and output of each generator are in `units/<unit>.md`.
+What every generator shares: notation, the `Dependencies:` step, env-branched wiring and module folders. Prompts and output of each generator are in `units/<unit>.md`.
 
 Config paths: `project.rootFolder`, `backend.domainFirstPackages`, `backend.testingLibrary`, `backend.withInMemoryDb`, and `frontend.react.storybookFramework` (`frontend.svelte.storybookFramework` for Svelte). Initialization/reconfiguration is performed by the user, not the agent.
 
-Notation: `<C>` = `<rootFolder>/bounded-contexts/<context>` or `<rootFolder>/shared-kernel`. `n` = the entered kebab-case name, `N` = PascalCase, `v` = camelCase. `I` = implementation label (`prisma` → `Prisma`). Specs are generated without a prompt **only if `backend.testingLibrary` is set**. `{pkg}` = output depends on that `@domain-first/*` package.
+Notation: `<C>` = `<rootFolder>/bounded-contexts/<context>` or `<rootFolder>/shared-kernel`. `n` = the entered kebab-case name, `N` = PascalCase, `v` = camelCase. `I` = implementation label (`prisma` → `Prisma`). Generators never create specs: see [add-test](units/add-test.md). `{pkg}` = output depends on that `@domain-first/*` package.
 
 In interactive mode, if the run would replace existing files, the last prompt is the confirm `Overwrite them?` (the files are listed above it). Without it, nothing extra is asked. Added lines (barrels, errors, wiring indexes) never trigger it.
 
@@ -63,61 +63,8 @@ export const wireOrderRepository = envBranchedWire({
 });
 ```
 
-## Spec templates
+## Module folders
 
-Only for recreating a **missing** spec (rule 2, exception 1). With {wire}:
+Every use case, command, query, port, application service and domain service has its own folder with an `index.ts`: `<C>/application/queries/n/{index.ts,n-query.ts}`. Files of `<C>` import the module from the folder (`application/queries/n`); its wire and spec, and `cross-context` adapters of other contexts, import the file (`n/n-query`).
 
-```ts
-import { describe, test, expect, beforeEach } from '<testingLibrary>'
-import { type <Type> } from './<file>'
-import { wire<Type> } from '<wirePath>'
-
-let <var>: <Type>
-
-beforeEach(() => {
-    <var> = wire<Type>()
-})
-
-describe('<label>', () => {
-    test('can be wired', () => {
-        expect(<var>).toBeDefined()
-    })
-})
-```
-
-Without wire: import `<Class>` from `<noWire>`, use `new <Class>()` and the test name `<noWireTest>`.
-
-Only modules without infrastructure have specs. Repositories, commands, queries, ports, infrastructure services and helpers get none: don't create one for them.
-
-| Component            | Spec next to                 | `<Type>` / `<var>`            | `<wirePath>`                                     | `<label>`            | `<Class>` from `<noWire>`, `<noWireTest>`                                                                |
-| -------------------- | ---------------------------- | ----------------------------- | ------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| Aggregate root       | `n.aggregate-root.ts`        | `N` / `v`                     | none: `N.of({})` {types} (`can be instantiated via of`), `new N()` otherwise | `n words`            | `N` `./n.aggregate-root`, `can be instantiated via constructor`                                          |
-| Service (not infrastructure) | `n-L-service.ts`             | `NLService` / `vLService`     | `../../wiring/L-services/wire-n-L-service`       | `n words`            | `NLService` `./n-L-service`, `can be created`                                                            |
-| Use case             | `n-use-case.ts`              | `NUseCase` / `vUseCase`       | `../../../wiring/use-cases/wire-n-use-case`      | `n words use case`   | `NUseCase` `./n-use-case`, `can be created`                                                              |
-
-Entities and value objects (`n.entity.ts`, `n.value-object.ts`) follow the aggregate root row. `n words` = the name with spaces instead of hyphens.
-
-## Integration specs {integration}
-
-{integration} = the Testcontainers integration (`specs/integration/vitest.config.ts`) and {wire}. Then an integration spec goes to `specs/integration/<context>/<path without infrastructure/>.spec.ts`, e.g. `specs/integration/sales/queries/prisma/prisma-orders-query.spec.ts`, for:
-
-- each primary implementation of a repository, command, query or port whose type is in `backend.implementations.integrationTests`. A newly entered primary type asks `Generate integration tests for <type> implementations?` (JSON `implementation.integrationTests`, default true; with `save: true`, a yes lists the type). Test implementations, `in-memory` and `cross-context` get none;
-- an infrastructure service, when `Generate an integration spec?` is answered yes (JSON `integrationSpec`, default false). Helpers never get one.
-
-The spec imports the implementation's factory from the contract's wire, which the CLI exports (`export const wireIImplementation = …`), and names it with `as`; a service's spec imports `wireNInfrastructureService`:
-
-```ts
-import { describe, test, expect } from 'vitest'
-import { INContract } from '<implementation file>'
-import { wireIImplementation as wireINContract } from '<contract wire file>'
-
-describe('n words <kind> (I)', () => {
-    test('can be wired', () => {
-        expect(wireINContract()).toBeInstanceOf(INContract)
-    })
-
-    test.todo('works against the infrastructure')
-})
-```
-
-Specs follow their module on move, rename and delete. Recreate a missing one only from this template (rule 2, exception 1), exporting the factory in the wire.
+`UPGRADE_REQUIRED` means the project keeps such modules right in `application/<kind>/` or `domain/services/`, the layout of 10.x and earlier: ask the project owner to run `npx df-upgrade`; don't move them by hand. For an endpoint or its spec it can also mean the endpoint generator of 10.x, which doesn't get its adapter through its wire: the same command.

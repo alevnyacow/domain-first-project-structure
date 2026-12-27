@@ -5,18 +5,18 @@ import { UnknownFormatNaming } from '../unknown-format-naming';
 import { wireNewModuleDependencies } from './wire-dependency';
 
 /**
- * Creates the service class, its spec and its factory. Returns the
+ * Creates the service class and its factory. Returns the
  * factory file, or undefined without wiring.
  */
 export const createPresentationService = (
     boundedContextFolder: Folder,
     name: string,
-    classFile?: (className: string) => string
+    classFile?: (className: string) => string,
+    /** A wire next to this one the service gets. */
+    dependency?: { wireName: string; fileName: string }
 ) => {
     const naming = new UnknownFormatNaming(name);
     const className = `${naming.ClassName}PresentationService`;
-
-    const scaffoldUnitTests = Boolean(ConfigFile.backend.testingLibrary);
 
     const withWiring =
         ConfigFile.backend.domainFirstPackages.includes('@domain-first/wire');
@@ -40,43 +40,20 @@ export class ${className} {
             `.trim()
     );
 
-    if (scaffoldUnitTests) {
-        presentationServicesFolder.createFile(
-            `${naming.fileName}-presentation-service.spec.ts`,
-            `
-import { describe, test, expect, beforeEach } from '${ConfigFile.backend.testingLibrary}'
-${
-    withWiring
-        ? `import { type ${naming.ClassName}PresentationService } from './${naming.fileName}-presentation-service'
-import { wire${naming.ClassName}PresentationService } from '../../wiring/presentation-services/wire-${naming.fileName}-presentation-service'`
-        : `import { ${naming.ClassName}PresentationService } from './${naming.fileName}-presentation-service'`
-}
-
-let ${naming.variableName}PresentationService: ${naming.ClassName}PresentationService
-
-beforeEach(() => {
-    ${naming.variableName}PresentationService = ${withWiring ? `wire${naming.ClassName}PresentationService()` : `new ${naming.ClassName}PresentationService()`}
-})
-
-describe('${naming.withSpaces}', () => {
-    test('can be ${withWiring ? 'wired' : 'created'}', () => {
-        expect(${naming.variableName}PresentationService).toBeDefined()
-    })
-})
-    `.trim()
-        );
-    }
-
     if (withWiring) {
         return wiringFolder.createFile(
             `wire-${naming.fileName}-presentation-service.ts`,
             `
 import { wireClass } from '@domain-first/wire'
-import { ${naming.ClassName}PresentationService } from '../../presentation/services/${naming.fileName}-presentation-service'
+import { ${naming.ClassName}PresentationService } from '../../presentation/services/${naming.fileName}-presentation-service'${
+                dependency
+                    ? `\nimport { ${dependency.wireName} } from './${dependency.fileName}'`
+                    : ''
+            }
 
 export const wire${naming.ClassName}PresentationService = wireClass(
     ${naming.ClassName}PresentationService,
-    []
+    [${dependency?.wireName ?? ''}]
 )
             `.trim()
         );

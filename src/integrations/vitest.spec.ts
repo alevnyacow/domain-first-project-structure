@@ -77,8 +77,8 @@ test('adds config, scripts, gitignore entry and testing library with deferred wr
     );
     expect(steps).toEqual([
         'npm install --save-dev vitest @vitest/coverage-v8',
-        'npm run test — run unit tests',
-        'npm run test:coverage — run unit tests with a V8 coverage report in coverage/'
+        'npm run test — run specs in the test environment',
+        'npm run test:coverage — run specs in the test environment with a V8 coverage report in coverage/'
     ]);
 
     await addVitest();

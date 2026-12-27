@@ -8,6 +8,13 @@ import {
 import { File } from './file-system';
 import { plural } from './in-memory-db';
 import {
+    type FolderedKind,
+    folderedKinds,
+    folderedModuleNames,
+    moduleFile,
+    moduleFolder
+} from './module-layout';
+import {
     codeExtension,
     escapeRegExp,
     type MovePlan,
@@ -17,7 +24,6 @@ import {
     walk
 } from './module-move';
 import { UnknownFormatNaming } from './unknown-format-naming';
-import { folderOfUseCase } from './use-case-layout';
 
 export type BackendUnitKind =
     | 'aggregate'
@@ -76,21 +82,43 @@ const serviceLayout = (layer: string): KindLayout => ({
     sharedKernel: true
 });
 
+/** The files in the module's own folder: the module, its spec, its barrel. */
+const moduleFiles = (kind: FolderedKind, name: string) => {
+    const file = moduleFile(kind, name);
+    return [
+        file,
+        file.replace(/\.ts$/, '.spec.ts'),
+        `${moduleFolder(kind, name)}/index.ts`
+    ];
+};
+
+const folderedServiceLayout = (layer: 'domain' | 'application'): KindLayout => {
+    const kind = `${layer}-service` as const;
+    return {
+        ...serviceLayout(layer),
+        files: ({ name }) => [
+            ...moduleFiles(kind, name),
+            `wiring/${kind}s/wire-${name}-${kind}.ts`
+        ],
+        folder: (name) => moduleFolder(kind, name)
+    };
+};
+
 const handlerLayout = (kind: 'command' | 'query'): KindLayout => {
-    const folder = kind === 'command' ? 'commands' : 'queries';
+    const { folder } = folderedKinds[kind];
     const Suffix = kind === 'command' ? 'Command' : 'Query';
     return {
         title: kind === 'command' ? 'Commands' : 'Queries',
         core: (ClassName) => `${ClassName}${Suffix}`,
         files: ({ name }, labels) => [
-            `application/${folder}/${name}-${kind}.ts`,
-            `application/${folder}/${name}-${kind}.spec.ts`,
+            ...moduleFiles(kind, name),
             ...labels.map(
                 (label) =>
                     `infrastructure/${folder}/${label}/${label}-${name}-${kind}.ts`
             ),
             `wiring/${folder}/wire-${name}-${kind}.ts`
         ],
+        folder: (name) => moduleFolder(kind, name),
         implementations: `infrastructure/${folder}`,
         wired: true,
         sharedKernel: false
@@ -146,20 +174,18 @@ export const kindLayouts: Record<BackendUnitKind, KindLayout> = {
     },
     entity: domainModelLayout('entity'),
     'value-object': domainModelLayout('value-object'),
-    'domain-service': serviceLayout('domain'),
-    'application-service': serviceLayout('application'),
+    'domain-service': folderedServiceLayout('domain'),
+    'application-service': folderedServiceLayout('application'),
     'infrastructure-service': serviceLayout('infrastructure'),
     'presentation-service': serviceLayout('presentation'),
     'use-case': {
         title: 'Use cases',
         core: (ClassName) => `${ClassName}UseCase`,
         files: ({ name }) => [
-            `${folderOfUseCase(name)}/${name}-use-case.ts`,
-            `${folderOfUseCase(name)}/${name}-use-case.spec.ts`,
-            `${folderOfUseCase(name)}/index.ts`,
+            ...moduleFiles('use-case', name),
             `wiring/use-cases/wire-${name}-use-case.ts`
         ],
-        folder: folderOfUseCase,
+        folder: (name) => moduleFolder('use-case', name),
         wired: true,
         sharedKernel: false
     },
@@ -169,14 +195,14 @@ export const kindLayouts: Record<BackendUnitKind, KindLayout> = {
         title: 'Ports',
         core: (ClassName) => ClassName,
         files: ({ name }, labels) => [
-            `application/ports/${name}.ts`,
-            `application/ports/${name}.spec.ts`,
+            ...moduleFiles('port', name),
             ...labels.map(
                 (label) =>
                     `infrastructure/application-adapters/${label}/${label}-${name}.ts`
             ),
             `wiring/application-ports/wire-${name}.ts`
         ],
+        folder: (name) => moduleFolder('port', name),
         implementations: 'infrastructure/application-adapters',
         wired: true,
         sharedKernel: true
@@ -334,25 +360,17 @@ export const findBackendUnits = (ownerPath: string): BackendUnit[] => {
         ...at('domain/entities', '.entity.ts', 'entity'),
         ...inAggregates('value-object'),
         ...at('domain/value-objects', '.value-object.ts', 'value-object'),
-        ...at('domain/services', '-domain-service.ts', 'domain-service'),
-        ...at('application/ports', '.ts', 'port'),
-        ...at('application/queries', '-query.ts', 'query'),
-        ...at('application/commands', '-command.ts', 'command'),
-        ...subfolders(path.join(ownerPath, 'application/use-cases'))
-            .filter((name) =>
-                fs.existsSync(
-                    path.join(
-                        ownerPath,
-                        folderOfUseCase(name),
-                        `${name}-use-case.ts`
-                    )
-                )
-            )
-            .map((name) => unit('use-case', name)),
-        ...at(
-            'application/services',
-            '-application-service.ts',
-            'application-service'
+        ...(
+            [
+                'domain-service',
+                'port',
+                'query',
+                'command',
+                'use-case',
+                'application-service'
+            ] as const
+        ).flatMap((kind) =>
+            folderedModuleNames(ownerPath, kind).map((name) => unit(kind, name))
         ),
         ...at(
             'infrastructure/services',

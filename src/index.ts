@@ -6,6 +6,7 @@ import { runCLI } from './agent-cli';
 import { boundedContextNames } from './bounded-contexts';
 import { ConfigFile, outdatedConfigMessage } from './config-file';
 import { Folder } from './file-system';
+import { assertModuleFolders } from './module-layout';
 import { ProjectRoot } from './project-root';
 import { savePendingChanges } from './save-pending-changes';
 import {
@@ -47,6 +48,15 @@ const main = async () => {
     }
 
     const rootPath = new ProjectRoot().path;
+
+    try {
+        assertModuleFolders(
+            path.join(rootPath, ConfigFile.Instance.data.project.rootFolder)
+        );
+    } catch (error) {
+        console.log((error as Error).message);
+        process.exit(1);
+    }
 
     const currentBoundedContextOptions = boundedContextNames(
         path.join(
@@ -264,7 +274,7 @@ const main = async () => {
 const run = async () => {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
         console.log(
-            'Usage: df-scaffold [--describe | --request <json|->]\nWithout arguments, opens the interactive menu.\nTo wire dependencies into, move, rename or delete existing modules, use df-refactor.'
+            'Usage: df-scaffold [--describe | --request <json|->]\nWithout arguments, opens the interactive menu.\nTo wire dependencies into, test, move, rename or delete existing modules, use df-refactor.'
         );
         return;
     }

@@ -1,6 +1,7 @@
 import { ConfigFile } from '../config-file';
 import type { Folder } from '../file-system';
 import { input } from '../interaction';
+import { createFolderedModule, moduleFile } from '../module-layout';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import { wireNewModuleDependencies } from './wire-dependency';
 
@@ -10,54 +11,22 @@ export const scaffoldNewDomainService = async (
     const portName = await input({ key: 'name', message: 'Name:' });
     const naming = new UnknownFormatNaming(portName);
 
-    const scaffoldUnitTests = Boolean(ConfigFile.backend.testingLibrary);
-
     const withWiring =
         ConfigFile.backend.domainFirstPackages.includes('@domain-first/wire');
-
-    const domainServicesFolder = boundedContextFolder.subitem([
-        'domain',
-        'services'
-    ]);
 
     /**
      * Content.
      */
-    domainServicesFolder.createFile(
-        `${naming.fileName}-domain-service.ts`,
+    createFolderedModule(
+        boundedContextFolder,
+        'domain-service',
+        naming.fileName,
         `
 export class ${naming.ClassName}DomainService {
 
 }
         `.trim()
     );
-
-    if (scaffoldUnitTests) {
-        domainServicesFolder.createFile(
-            `${naming.fileName}-domain-service.spec.ts`,
-            `
-import { describe, test, expect, beforeEach } from '${ConfigFile.backend.testingLibrary}'
-${
-    withWiring
-        ? `import { type ${naming.ClassName}DomainService } from './${naming.fileName}-domain-service'
-import { wire${naming.ClassName}DomainService } from '../../wiring/domain-services/wire-${naming.fileName}-domain-service'`
-        : `import { ${naming.ClassName}DomainService } from './${naming.fileName}-domain-service'`
-}
-
-let ${naming.variableName}DomainService: ${naming.ClassName}DomainService
-
-beforeEach(() => {
-    ${naming.variableName}DomainService = ${withWiring ? `wire${naming.ClassName}DomainService()` : `new ${naming.ClassName}DomainService()`}
-})
-
-describe('${naming.withSpaces}', () => {
-    test('can be ${withWiring ? 'wired' : 'created'}', () => {
-        expect(${naming.variableName}DomainService).toBeDefined()
-    })
-})
-    `.trim()
-        );
-    }
 
     /**
      * Wiring.
@@ -69,7 +38,7 @@ describe('${naming.withSpaces}', () => {
                 `wire-${naming.fileName}-domain-service.ts`,
                 `
 import { wireClass } from '@domain-first/wire'
-import { ${naming.ClassName}DomainService } from '../../domain/services/${naming.fileName}-domain-service'
+import { ${naming.ClassName}DomainService } from '../../${moduleFile('domain-service', naming.fileName).replace(/\.ts$/, '')}'
 
 export const wire${naming.ClassName}DomainService = wireClass(
     ${naming.ClassName}DomainService,

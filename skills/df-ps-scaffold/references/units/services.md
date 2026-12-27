@@ -9,11 +9,10 @@ When (`../choosing-components.md`, steps 12–15, "Port or service?"):
 
 ## Generate (context and Shared Kernel)
 
-Prompts: name → infrastructure with {integration}: `Generate an integration spec?` (JSON `integrationSpec`, default false) → {wire} `Dependencies:` (`../generators.md`). `L` = `domain` | `application` | `infrastructure` | `presentation`.
+Prompts: name → {wire} `Dependencies:` (`../generators.md`). `L` = `domain` | `application` | `infrastructure` | `presentation`.
 
-- `<C>/L/services/n-L-service.ts` (`class NLService`, e.g. `CheckoutApplicationService`), spec except for `infrastructure`
+- `<C>/L/services/n-L-service.ts` (`class NLService`, e.g. `CheckoutApplicationService`); a domain or application service in its own folder with `index.ts`, `<C>/domain/services/n/n-domain-service.ts` (`../generators.md`, "Module folders")
 - {wire} `<C>/wiring/L-services/wire-n-L-service.ts` (`wireClass(X, [])`)
-- {integration} if asked: `specs/integration/<context>/services/n-infrastructure-service.spec.ts`
 
 ## Implement
 
@@ -24,4 +23,4 @@ Prompts: name → infrastructure with {integration}: `Generate an integration sp
 
 ## Test
 
-Test a domain, application or presentation service's logic with fake dependencies in its generated spec. Infrastructure services have no unit spec: ask for an integration spec when the service talks to the database container, otherwise the specs of the implementations using it cover it.
+Add a spec ([add-test](add-test.md)) for the logic of a domain, application or presentation service. An infrastructure service's spec is skipped in the test environment; usually the specs of the repositories, commands and queries that use it cover it.

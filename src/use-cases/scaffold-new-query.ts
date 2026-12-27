@@ -1,11 +1,8 @@
 import { ConfigFile } from '../config-file';
 import type { Folder } from '../file-system';
 import { createImplementation } from '../implementations';
-import {
-    scaffoldIntegrationSpec,
-    wantsIntegrationTests
-} from '../integration-tests';
 import { confirm, input } from '../interaction';
+import { createFolderedModule } from '../module-layout';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import {
     envBranchedWireArgument,
@@ -16,11 +13,6 @@ import { promptImplementationType } from './prompt-implementation-type';
 import { wireNewModuleDependencies } from './wire-dependency';
 
 export const scaffoldNewQuery = async (boundedContextFolder: Folder) => {
-    const queriesFolder = boundedContextFolder.subitem([
-        'application',
-        'queries'
-    ]);
-
     const queryName = await input({ key: 'name', message: 'Name: ' });
     const naming = new UnknownFormatNaming(queryName);
     const primary = await promptImplementationType(
@@ -28,10 +20,6 @@ export const scaffoldNewQuery = async (boundedContextFolder: Folder) => {
         'queries'
     );
     const implementationType = primary.label;
-    const withIntegrationSpec = await wantsIntegrationTests(primary.label, {
-        entered: primary.entered,
-        save: primary.saveForFutureUse
-    });
 
     let addTestImplementation: boolean = false;
     let testImplementationType: string = '';
@@ -76,8 +64,10 @@ export const scaffoldNewQuery = async (boundedContextFolder: Folder) => {
             '@domain-first/handlers'
         )
     ) {
-        queriesFolder.createFile(
-            `${naming.fileName}-query.ts`,
+        createFolderedModule(
+            boundedContextFolder,
+            'query',
+            naming.fileName,
             `
 import type { Handler } from '@domain-first/handlers'
 
@@ -90,8 +80,10 @@ export abstract class ${naming.ClassName}Query {
                     `.trim()
         );
     } else {
-        queriesFolder.createFile(
-            `${naming.fileName}-query.ts`,
+        createFolderedModule(
+            boundedContextFolder,
+            'query',
+            naming.fileName,
             `
 export abstract class ${naming.ClassName}Query {
 
@@ -137,16 +129,5 @@ export const wire${naming.ClassName}Query = envBranchedWire(${envBranchedWireArg
             );
 
         await wireNewModuleDependencies(boundedContextFolder, wireFile);
-
-        // After wiring: the spec builds the implementation through its factory.
-        if (withIntegrationSpec)
-            scaffoldIntegrationSpec(
-                {
-                    kind: 'query',
-                    name: naming.fileName,
-                    ownerPath: boundedContextFolder.path
-                },
-                new UnknownFormatNaming(implementationType).fileName
-            );
     }
 };

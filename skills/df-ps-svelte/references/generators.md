@@ -33,7 +33,7 @@ As in df-react: files, `<Name>Page` / `<Name>Widget…` / `<Name>` / `create<Nam
 
 ## Story templates
 
-Only for recreating a **missing** story (`df-ps-scaffold`, rule 2, exception 4).
+Only for recreating a **missing** story (`df-ps-scaffold`, rule 2, exception 3).
 
 UI-kit, at `…/svelte/ui-kit/n/n.stories.ts`; widget UI (`with separated ui` only), at `…/svelte/widgets/n/ui/n-widget-ui.stories.ts` with `NWidgetUI`, `./n-widget-ui.svelte` and `Widgets/N`:
 
