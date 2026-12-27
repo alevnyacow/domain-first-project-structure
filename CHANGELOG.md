@@ -1,3 +1,23 @@
+# [11.0.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v10.0.2...v11.0.0) (2026-12-27)
+
+
+### Features
+
+* one spec per module for the test and development environments, specs of ([fb08762](https://github.com/alevnyacow/domain-first-project-structure/commit/fb08762cdd9a8ebb155bffee7c50d9900cde22cf))
+
+
+### BREAKING CHANGES
+
+* run npx df-upgrade after updating.
+- df-scaffold and df-refactor stop until modules are moved to their own folders
+- with wire, creating endpoints and their specs stops until the endpoint
+  generator gets its adapter through its wire
+- after df-upgrade, specs that call endpoints in the test environment get
+  mockAdapter instead of the framework adapter
+- backend.implementations.integrationTests is removed from the config
+- the JSON protocol has schemaVersion 2: fields of integration specs are
+  removed, the inventory lists tests
+
 ## [10.0.2](https://github.com/alevnyacow/domain-first-project-structure/compare/v10.0.1...v10.0.2) (2026-12-27)
 
 
