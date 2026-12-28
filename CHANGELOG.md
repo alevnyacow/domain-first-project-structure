@@ -1,3 +1,10 @@
+# [11.1.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.0.1...v11.1.0) (2026-12-28)
+
+
+### Features
+
+* test:full runs unit and integration specs with one command ([17af5fc](https://github.com/alevnyacow/domain-first-project-structure/commit/17af5fc51115748e0e329b3c50bffb0c682cf17e))
+
 ## [11.0.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.0.0...v11.0.1) (2026-12-28)
 
 
