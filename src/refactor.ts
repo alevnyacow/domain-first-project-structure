@@ -1,27 +1,15 @@
 #!/usr/bin/env node
 
 import path from 'node:path';
-import { select } from '@inquirer/prompts';
 import { runCLI } from './agent-cli';
 import { boundedContextNames } from './bounded-contexts';
 import { ConfigFile, outdatedConfigMessage } from './config-file';
 import { Folder } from './file-system';
-import { frontendOperations, frontendRefactorMenu } from './frontend-modules';
 import { assertModuleFolders } from './module-layout';
-import { frameworkTitles } from './page-router';
 import { ProjectRoot } from './project-root';
 import type { FrontendFramework } from './react-module-move';
+import { refactorMenu } from './refactor-menu';
 import { savePendingChanges } from './save-pending-changes';
-import {
-    addTestFixtureUseCase,
-    addTestsUseCase,
-    deleteBackendUnitUseCase,
-    moveBackendUnitUseCase,
-    noTestingLibraryMessage,
-    wireDependency
-} from './use-cases';
-
-type Owner = { name: string; folder: Folder; framework?: FrontendFramework };
 
 /** Changes existing modules: their dependencies, tests, names, places. */
 const main = async () => {
@@ -54,8 +42,8 @@ const main = async () => {
     const source = new Folder(new ProjectRoot().path).subitem([
         project.rootFolder
     ]);
-    const owners: Owner[] = [
-        ...(backend
+    await refactorMenu({
+        backendOwners: backend
             ? [
                   ...boundedContextNames(
                       path.join(source.path, 'bounded-contexts')
@@ -71,101 +59,28 @@ const main = async () => {
                       folder: source.subitem(['shared-kernel'])
                   }
               ]
-            : []),
-        ...(framework
-            ? [
-                  {
-                      name: frameworkTitles[framework].title,
-                      folder: source.subitem(['presentation', framework]),
-                      framework
-                  }
-              ]
-            : [])
-    ];
-
-    /** Belongs to no context: specs of any of them use it. */
-    const addTestFixture = 'Add test fixture';
-    const ownerName = await select({
-        message: '@domain-first/project-structure',
-        choices: [
-            ...owners.map((owner) => owner.name),
-            ...(backend ? [addTestFixture] : [])
-        ]
+            : [],
+        frontend: framework && {
+            framework,
+            folder: source.subitem(['presentation', framework])
+        },
+        withWire: !!backend?.domainFirstPackages.includes('@domain-first/wire'),
+        testingLibrary: backend?.testingLibrary,
+        checkBackend: () => {
+            try {
+                assertModuleFolders(source.path);
+            } catch (error) {
+                console.log((error as Error).message);
+                process.exit(1);
+            }
+        }
     });
-    const checkModuleFolders = () => {
-        try {
-            assertModuleFolders(source.path);
-        } catch (error) {
-            console.log((error as Error).message);
-            process.exit(1);
-        }
-    };
-
-    if (ownerName === addTestFixture) {
-        checkModuleFolders();
-        await addTestFixtureUseCase();
-        return;
-    }
-
-    const owner = owners.find((owner) => owner.name === ownerName)!;
-
-    if (owner.framework) {
-        const operation = await select({
-            message: 'Operation:',
-            choices: frontendRefactorMenu(owner.framework).map(
-                ([name, value]) => ({ name, value })
-            )
-        });
-        await frontendOperations(owner.folder, owner.framework)[operation]();
-        return;
-    }
-
-    checkModuleFolders();
-
-    const operation = await select({
-        message: 'Operation:',
-        choices: [
-            ConfigFile.backend.domainFirstPackages.includes(
-                '@domain-first/wire'
-            )
-                ? 'Wire dependency'
-                : undefined,
-            {
-                name: 'Add test',
-                value: 'Add test',
-                disabled: ConfigFile.backend.testingLibrary
-                    ? false
-                    : `(${noTestingLibraryMessage})`
-            },
-            'Move or rename',
-            'Delete'
-        ].filter((x) => !!x)
-    });
-
-    switch (operation) {
-        case 'Wire dependency': {
-            await wireDependency(owner.folder);
-            return;
-        }
-        case 'Add test': {
-            await addTestsUseCase(owner.folder);
-            return;
-        }
-        case 'Move or rename': {
-            await moveBackendUnitUseCase(owner.folder);
-            return;
-        }
-        case 'Delete': {
-            await deleteBackendUnitUseCase(owner.folder);
-            return;
-        }
-    }
 };
 
 const run = async () => {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
         console.log(
-            'Usage: df-refactor [--describe | --request <json|->]\nWires dependencies into, adds tests to, moves, renames and deletes existing modules:\nbackend ones and those of the configured frontend (React or Svelte).\nWithout arguments, opens the interactive menu.'
+            'Usage: df-refactor [--describe | --request <json|->]\nMoves, renames and deletes existing modules, wires dependencies into them and adds tests:\nbackend ones and those of the configured frontend (React or Svelte).\nWithout arguments, opens the interactive menu.'
         );
         return;
     }

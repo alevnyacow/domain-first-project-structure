@@ -163,6 +163,17 @@ const backendRefactorOperations = [
                 'Exact IDs from modules[] of any context whose kind is repositories, commands or queries. Omitted: none.'
             )
     }),
+    operation('add-fixture-to-test', {
+        ...common,
+        ...owner,
+        module: id.describe(
+            'Exact ID from tests[] of --describe whose spec exists; not of the domain model or an endpoint.'
+        ),
+        fixtures: z
+            .array(id)
+            .min(1)
+            .describe('Exact IDs from fixtures[] of --describe: createUser.')
+    }),
     operation('delete', {
         ...common,
         ...owner,

@@ -8,6 +8,7 @@ import { File, Folder } from '../file-system';
 import { checkbox, input, Separator } from '../interaction';
 import { ownerPaths } from '../module-layout';
 import { ProjectRoot } from '../project-root';
+import { fixturesFolder } from '../test-fixtures';
 import { UnknownFormatNaming } from '../unknown-format-naming';
 import { findWiredModules, relativeImport, type WiredModule } from '../wiring';
 
@@ -72,10 +73,9 @@ const withoutCreate = (name: string) => name.replace(/^create-/, '');
 
 /** Data for specs of any context, so it lies outside of them. */
 export const addTestFixtureUseCase = async () => {
-    const folder = new Folder(new ProjectRoot().path).subitem([
-        'specs',
-        'fixtures'
-    ]);
+    const folder = new Folder(new ProjectRoot().path).subitem(
+        fixturesFolder.split('/')
+    );
     const fileOf = (name: string) => path.join(folder.path, `${name}.ts`);
     const entered = await input({
         key: 'name',
@@ -85,7 +85,7 @@ export const addTestFixtureUseCase = async () => {
                 return 'Use lowercase kebab-case, e.g. user or user-with-orders.';
             const name = withoutCreate(value);
             return new File(fileOf(name)).exists
-                ? `specs/fixtures/${name}.ts already exists.`
+                ? `${fixturesFolder}/${name}.ts already exists.`
                 : true;
         }
     });

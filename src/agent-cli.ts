@@ -54,7 +54,9 @@ import {
 import { restControllers, rootControllerFolder } from './rest-layout';
 import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
+import { findFixtures } from './test-fixtures';
 import {
+    addFixtureToTestUseCase,
     addIntegration,
     addTestFixtureUseCase,
     addTestsUseCase,
@@ -353,6 +355,12 @@ export const describeAgentCommand = (command: AgentCommand) => {
                             )
                           : undefined
                   })),
+                  fixtures: config?.backend
+                      ? findFixtures().map(({ name, file }) => ({
+                            id: name,
+                            file: relative(file)
+                        }))
+                      : [],
                   integrations: integrationDescriptionsSafe(configured),
                   reactModules: config?.frontend?.react
                       ? frontendModules(
@@ -571,6 +579,7 @@ const executeRefactor = async (request: AgentRequest, owner: Folder) => {
     const actions: Record<string, () => Promise<unknown>> = {
         'wire-dependency': () => wireDependency(owner),
         'add-test': () => addTestsUseCase(owner),
+        'add-fixture-to-test': () => addFixtureToTestUseCase(owner),
         move: () => moveBackendUnitUseCase(owner),
         delete: () => deleteBackendUnitUseCase(owner)
     };

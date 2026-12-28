@@ -212,7 +212,7 @@ const integrationTestTypesStep: UpgradeStep = {
     title: 'Remove the implementation types that got integration specs',
     detect: ({ config }) => hasIntegrationTestTypes(config),
     plan: () => [
-        'backend.implementations.integrationTests is removed: df-refactor → Add test adds specs',
+        'backend.implementations.integrationTests is removed: df-refactor → Tests → New test adds specs',
         'Existing specs stay as they are'
     ],
     apply: ({ config }) => {

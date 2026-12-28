@@ -28,7 +28,7 @@ npx df-refactor --request '{"operation":"move-shared-model","module":"cart","nam
 
 Generated files and story templates: `references/generators.md`. Previews, overwrite control and JSON results: `df-ps-scaffold` [agent-mode.md](../df-ps-scaffold/references/agent-mode.md). If the CLI cannot run, report the failure and give the user the prepared JSON command. Never hand-write its output.
 
-Moving, renaming and deleting go through df-refactor (`Svelte` in its menu), never by hand, with an approved plan, exactly as in `df-ps-react` ("Moving and renaming"). With SvelteKit, moving a page can move its route folder (`src/routes/<name>/`: `+page.svelte`, `+page.ts`, `+layout.svelte`…; child routes stay) and so change its URL (`moveRoute`); deleting a page can delete its route (`deleteRoute`). State it in the plan, and ask the user when the request doesn't say.
+Moving, renaming and deleting go through df-refactor (`Move or rename` / `Delete` → `Svelte`), never by hand, with an approved plan, exactly as in `df-ps-react` ("Moving and renaming"). With SvelteKit, moving a page can move its route folder (`src/routes/<name>/`: `+page.svelte`, `+page.ts`, `+layout.svelte`…; child routes stay) and so change its URL (`moveRoute`); deleting a page can delete its route (`deleteRoute`). State it in the plan, and ask the user when the request doesn't say.
 
 ### Files you may create by hand
 

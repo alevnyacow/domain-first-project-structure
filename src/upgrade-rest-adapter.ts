@@ -97,7 +97,7 @@ export const restAdapterManualStep: UpgradeStep = {
         if (generator?.state.status !== 'manual') return [];
         const { shared, files, state } = generator;
         return [
-            `${relative(files.typeFile)} can't be changed automatically: ${state.reason}. Export wireRestAdapter from ${relative(restAdapterWireFile(shared))}, an envBranchedWire of wireValue(mockAdapter) in test and wireValue(<your adapter>) elsewhere, add it to ${relative(files.wireFile)}, take the adapter in the constructor and pass this.adapter to every createEndpoint(...). Until then df-scaffold creates no endpoints and Add test no specs for them.`
+            `${relative(files.typeFile)} can't be changed automatically: ${state.reason}. Export wireRestAdapter from ${relative(restAdapterWireFile(shared))}, an envBranchedWire of wireValue(mockAdapter) in test and wireValue(<your adapter>) elsewhere, add it to ${relative(files.wireFile)}, take the adapter in the constructor and pass this.adapter to every createEndpoint(...). Until then df-scaffold creates no endpoints and New test no specs for them.`
         ];
     }
 };

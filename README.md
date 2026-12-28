@@ -19,7 +19,7 @@ Domain First Project Structure removes that choice: **the cleanest path is also 
 npm i -D @domain-first/project-structure
 npx df-init
 npx df-scaffold
-npx df-refactor   # wire, move, rename and delete existing modules, backend and frontend
+npx df-refactor   # move, rename, delete, wire and test existing modules, backend and frontend
 ```
 
 ## API
@@ -198,7 +198,7 @@ export const wirePlaceOrderUseCase = wireClass(PlaceOrderUseCase, [
 ]);
 ```
 
-Only the dependencies that respect the layers are offered: a use case can't take another use case, the domain can't take the application. To add a dependency later, run `npx df-refactor`, pick the context and choose **Wire dependency**. Menus with more than ten choices, such as the module list, take a search: type part of a name to filter.
+Only the dependencies that respect the layers are offered: a use case can't take another use case, the domain can't take the application. To add a dependency later, run `npx df-refactor`, choose **Wire dependency** and pick the context. Menus with more than ten choices, such as the module list, take a search: type part of a name to filter.
 
 ### How to add an implementation
 
@@ -206,11 +206,11 @@ Choose **Infrastructure → New Implementation** to give an existing repository,
 
 ### How to move or rename a module
 
-Run `npx df-refactor`, pick the context and choose **Move or rename**: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. A REST endpoint changes its controller, method or path inside its context: the class, wire, `route` and tag follow, and the CLI shows how the URL changes. A module's files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
+Run `npx df-refactor`, choose **Move or rename** and pick the context: rename an aggregate, entity, value object, service, port, query, command or use case, move it to another bounded context or to the Shared Kernel, or move an entity in or out of an aggregate. A REST endpoint changes its controller, method or path inside its context: the class, wire, `route` and tag follow, and the CLI shows how the URL changes. A module's files, implementations, wire, specs and every import and derived name in the project follow it: `OrderRepository`, `PrismaOrderRepository`, `wireOrderRepository`, the `orderRepository` parameter of a use case, the in-memory DB section. A move that would introduce a forbidden import between contexts is refused, with the list of imports that would cross the boundary.
 
 ### How to delete a module
 
-Run `npx df-refactor`, pick the context, choose **Delete** and pick the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section, an endpoint's lines in the barrels of `restHandlers`). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
+Run `npx df-refactor`, choose **Delete**, then pick the context and the module. All its files go: the contract, implementations, wire and specs, an aggregate with its whole folder, plus the lines generators added for it elsewhere (an entity's re-export in its aggregate, an aggregate's in-memory DB section, an endpoint's lines in the barrels of `restHandlers`). While another file still imports it, nothing is deleted and the CLI lists those imports, so nothing is left broken.
 
 ### How to add errors
 
@@ -278,7 +278,7 @@ admin/panel/users  →  pages/admin/panel/admin-panel-users-page.tsx  (AdminPane
 
 With Next.js, a new page also gets its App Router route, `app/admin/panel/users/page.tsx`, which renders `AdminPanelUsersPage`. An existing route is never overwritten.
 
-To move, rename or delete them, run `npx df-refactor` and choose **React**. **Move or rename page** and **Move or rename widget** move the files and update every import in the project. **Delete page** and **Delete widget** remove them once nothing imports them, a Next.js page's own route included if you say so. UI-kit components and shared hooks can be moved, renamed and deleted the same way. With Next.js, moving a page also offers to move its route, `app/admin/users/` → `app/backoffice/users/`, since its URL changes with it.
+To move, rename or delete them, run `npx df-refactor`, choose **Move or rename** or **Delete**, then **React** and the kind of module. **Move or rename** moves the files and updates every import in the project. **Delete** removes them once nothing imports them, a Next.js page's own route included if you say so. UI-kit components and shared hooks can be moved, renamed and deleted the same way. With Next.js, moving a page also offers to move its route, `app/admin/users/` → `app/backoffice/users/`, since its URL changes with it.
 
 ### How to scaffold Svelte modules
 
@@ -288,7 +288,7 @@ With `frontend.svelte` configured (Svelte or SvelteKit), run `npx df-svelte`: th
 admin/panel/users  →  pages/admin/panel/admin-panel-users-page.svelte  (AdminPanelUsersPage)
 ```
 
-With SvelteKit, a new page also gets its route, `src/routes/admin/panel/users/+page.svelte`, which renders `AdminPanelUsersPage`. Moving and deleting go through `npx df-refactor` → **Svelte**, as for React, and a SvelteKit page's route folder can follow the page.
+With SvelteKit, a new page also gets its route, `src/routes/admin/panel/users/+page.svelte`, which renders `AdminPanelUsersPage`. Moving and deleting go through `npx df-refactor` → **Move or rename** or **Delete** → **Svelte**, as for React, and a SvelteKit page's route folder can follow the page.
 
 ### How to add tooling
 
@@ -300,9 +300,9 @@ The endpoint generator and the in-memory DB are what `df-init` scaffolds; as int
 
 A module has one spec next to it, and the command picks the environment: `npm test` runs it on test implementations (the in-memory DB, stubs), `npm run test:integration` runs the same spec on development ones, against PostgreSQL in a container, and `npm run test:full` does both. Specs of the domain model and of REST endpoints run only with `npm test`: they don't depend on the environment.
 
-Specs are not generated with modules. Run `npx df-refactor`, pick the context, choose **Add test** and check the modules: aggregates, entities, value objects, services, use cases, repositories, commands, queries, ports and REST endpoints. The spec wires the module and leaves the behavior to you. One that can't run on test implementations is skipped by `npm test`.
+Specs are not generated with modules. Run `npx df-refactor`, choose **Tests** → **New test**, pick the context and check the modules: aggregates, entities, value objects, services, use cases, repositories, commands, queries, ports and REST endpoints. The spec wires the module and leaves the behavior to you. One that can't run on test implementations is skipped by `npm test`.
 
-When a spec needs related data, such as the user a reminder belongs to, add a fixture: `npx df-refactor` → **Add test fixture**, enter a name and check the repositories, commands and queries of any contexts it uses. You get `createUser` in `specs/fixtures/user.ts` with these modules wired, and fill in the data. Call it in `beforeEach`: each test gets its own user, in memory and in PostgreSQL alike.
+When a spec needs related data, such as the user a reminder belongs to, add a fixture: `npx df-refactor` → **Tests** → **New fixture**, enter a name and check the repositories, commands and queries of any contexts it uses. You get `createUser` in `specs/fixtures/user.ts` with these modules wired, and fill in the data. **Tests** → **Add fixture to test** calls it before each test of a spec you already have, without touching its code: each test gets its own user, in memory and in PostgreSQL alike.
 
 The spec of an endpoint checks only the translation between HTTP and the handler. The generator with its guards and errors is real, and the logic of the use case, command or query is replaced. You fill three tables, each row is a test:
 

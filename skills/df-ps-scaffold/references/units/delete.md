@@ -4,7 +4,7 @@ When: a module is no longer needed. Never delete module files by hand: the CLI r
 
 ## Generate (context and Shared Kernel)
 
-`npx df-refactor` → context → `Delete`. Prompts: `Module to delete:` (select, grouped by kind as in Move or rename) → `Delete?` (default No).
+`npx df-refactor` → `Delete` → context. Prompts: `Module to delete:` (select, grouped by kind as in Move or rename) → `Delete?` (default No).
 
 JSON: `npx df-refactor --request` with `{ "operation": "delete", "context": "sales", "module": "query:orders" }`.
 

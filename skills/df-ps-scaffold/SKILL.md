@@ -81,8 +81,8 @@ One file per unit in `references/units/`: when to choose it, how to generate it 
 | One more implementation of a repository, command, query or port | `implementation.md` | Infrastructure → New Implementation |
 | REST endpoint | `endpoint.md` | Presentation → New Handlers-REST Endpoint |
 | Dependency of an existing module | `wire-dependency.md` | `df-refactor` → Wire dependency |
-| Spec of an existing module | `add-test.md` | `df-refactor` → Add test |
-| Data for specs (fixture) | `test-fixture.md` | `df-refactor` → Add test fixture |
+| Spec of an existing module | `add-test.md` | `df-refactor` → Tests → New test |
+| Data for specs (fixture) | `test-fixture.md` | `df-refactor` → Tests → New fixture / Add fixture to test |
 | Moving or renaming a module | `move-or-rename.md` | `df-refactor` → Move or rename |
 | Deleting a module | `delete.md` | `df-refactor` → Delete |
 | React modules | `df-ps-react` skill | `df-react` |
@@ -99,6 +99,6 @@ One file per unit in `references/units/`: when to choose it, how to generate it 
 
 ## Running non-interactively
 
-Use `npx df-scaffold --describe` and execute approved operations with `--request` JSON. Changes to existing backend modules (`wire-dependency`, `add-test`, `add-test-fixture`, `move`, `delete`) use `df-refactor` the same way. React uses `df-react`, Svelte `df-svelte`; integrations use `df-integration`. Protocol, discovery IDs, previews and error handling: [references/agent-mode.md](references/agent-mode.md). Complete backend/React operation map, dependency recipes and conditional integration options: [references/agent-operations.md](references/agent-operations.md).
+Use `npx df-scaffold --describe` and execute approved operations with `--request` JSON. Changes to existing backend modules (`wire-dependency`, `add-test`, `add-test-fixture`, `add-fixture-to-test`, `move`, `delete`) use `df-refactor` the same way. React uses `df-react`, Svelte `df-svelte`; integrations use `df-integration`. Protocol, discovery IDs, previews and error handling: [references/agent-mode.md](references/agent-mode.md). Complete backend/React operation map, dependency recipes and conditional integration options: [references/agent-operations.md](references/agent-operations.md).
 
 Initialization remains a human task. No JSON initialization workflow is provided.

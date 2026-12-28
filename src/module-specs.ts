@@ -423,7 +423,7 @@ import { ${module.wireName} } from '${relativeImport(specOf(classFile), module.w
 };
 
 /** Names a variable of a spec can't have: a `Package` or a `Test` entity. */
-const takenNames = new Set(
+export const takenNames = new Set(
     'await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield beforeEach describe expect test'.split(
         ' '
     )

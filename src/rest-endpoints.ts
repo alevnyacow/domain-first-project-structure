@@ -387,7 +387,7 @@ export const moveRestEndpoint = (
     );
     if (routed !== undefined) endpointFile.update(routed);
 
-    /** The title `Add test` gives: `GET /sales/orders/:id`. */
+    /** The title `New test` gives: `GET /sales/orders/:id`. */
     const spec = new File(specOf(to.endpointFile));
     if (moves.has(specOf(from.endpointFile)))
         spec.update(

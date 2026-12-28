@@ -1,3 +1,4 @@
+export * from './add-fixture-to-test';
 export * from './add-integration';
 export * from './add-test-fixture';
 export * from './add-tests';

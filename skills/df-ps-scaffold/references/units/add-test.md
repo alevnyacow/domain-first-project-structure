@@ -4,7 +4,7 @@ When: a module has rules or scenarios worth checking, and the approved plan has 
 
 ## Generate (context and Shared Kernel)
 
-`npx df-refactor` → context → `Add test` → `Modules to test:` (checkbox of the modules without a spec).
+`npx df-refactor` → `Tests` → `New test` → context → `Modules to test:` (checkbox of the modules without a spec).
 
 JSON: `npx df-refactor --request` with `{ "operation": "add-test", "context": "sales", "modules": ["query:orders", "aggregate:order", "repository:order", "endpoint:orders/:id/pay/post"] }`. IDs: `tests[]` of the context in `--describe`. An aggregate root and its repository are separate. Endpoints with `unavailable` can't get a spec, for that reason. Helpers have no specs here.
 
