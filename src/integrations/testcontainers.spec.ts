@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { input, select } from '@inquirer/prompts';
 import { afterAll, afterEach, expect, rstest, test } from '@rstest/core';
 import {
     discardPendingChanges,
     filesToOverwrite,
     writePendingChanges
 } from '../file-system';
-import { addTestcontainers } from './index';
+import { addTestcontainers, addVitest } from './index';
 
 rstest.mock('@inquirer/prompts', () => ({
     confirm: rstest.fn(),
@@ -116,11 +117,13 @@ test('adds config, setup files, example spec and script with deferred writes', a
     expect(manifest.scripts).toEqual({
         test: 'vitest run',
         'test:integration':
-            'vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only'
+            'vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only',
+        'test:full': 'npm run test && npm run test:integration'
     });
     expect(steps).toEqual([
         'npm install --save-dev vitest testcontainers dotenv',
-        ...notes
+        ...notes,
+        'npm run test:full — run unit specs, then the ones against PostgreSQL'
     ]);
 
     fs.writeFileSync(specPath, '// custom spec');
@@ -131,6 +134,66 @@ test('adds config, setup files, example spec and script with deferred writes', a
     fs.writeFileSync(globalSetupPath, '// custom setup');
     await addTestcontainers();
     expect(filesToOverwrite()).toEqual([globalSetupPath]);
+});
+
+const scriptsIn = (project: string) => {
+    writePendingChanges();
+    return JSON.parse(
+        fs.readFileSync(path.join(project, 'package.json'), 'utf8')
+    ).scripts;
+};
+
+test('test:full is added by whichever of Vitest and Testcontainers comes second', async () => {
+    const first = setup({ scripts: {} }).project;
+    await addVitest();
+    expect(scriptsIn(first)).not.toHaveProperty('test:full');
+    await addTestcontainers();
+    const second = setup({ scripts: {} }).project;
+    await addTestcontainers();
+    expect(scriptsIn(second)).not.toHaveProperty('test:full');
+    const steps = await addVitest();
+    expect(steps.at(-1)).toContain('npm run test:full');
+    for (const project of [first, second])
+        expect(scriptsIn(project)['test:full']).toBe(
+            'npm run test && npm run test:integration'
+        );
+});
+
+test('test:full is not added when unit specs would never pass', async () => {
+    for (const command of [
+        'echo "Error: no test specified" && exit 1',
+        'vitest',
+        'vitest --coverage'
+    ]) {
+        const { project } = setup({ scripts: { test: command } });
+        await addTestcontainers();
+        expect(scriptsIn(project)).not.toHaveProperty('test:full');
+    }
+});
+
+test('test:full runs renamed scripts and asks when its name is taken', async () => {
+    const { project } = setup({
+        scripts: { test: 'jest', 'test:full': 'mine' }
+    });
+    rstest
+        .mocked(select)
+        .mockResolvedValueOnce('Use another name')
+        .mockResolvedValueOnce('Use another name');
+    rstest
+        .mocked(input)
+        .mockResolvedValueOnce('test:unit')
+        .mockResolvedValueOnce('test:both');
+    await addVitest();
+    await addTestcontainers();
+    const scripts = scriptsIn(project);
+    expect(scripts).toMatchObject({
+        test: 'jest',
+        'test:full': 'mine',
+        'test:both': 'npm run test:unit && npm run test:integration'
+    });
+    // Found under its new name
+    await addTestcontainers();
+    expect(scriptsIn(project)).toEqual(scripts);
 });
 
 test('without Prisma leaves migrations to the project', async () => {

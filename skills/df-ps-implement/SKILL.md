@@ -98,7 +98,7 @@ Pages, widgets, UI-kit components, shared hooks and stories, and how they reach 
 
 ## Tests
 
-- One spec per module, next to it, describing its behavior. `npm test` runs it with test implementations, `npm run test:integration` runs the same spec with development ones against PostgreSQL in a container (Docker), except specs of the domain model (aggregate roots, entities, value objects, domain services) and of REST endpoints, which replace the handler and check only the translation between HTTP and it. Run both after changing a repository, command or query.
+- One spec per module, next to it, describing its behavior. `npm test` runs it with test implementations, `npm run test:integration` runs the same spec with development ones against PostgreSQL in a container (Docker), except specs of the domain model (aggregate roots, entities, value objects, domain services) and of REST endpoints, which replace the handler and check only the translation between HTTP and it. While working run `npm test`; before calling the work done run both with `npm run test:full` (no such script: run the two commands). For one file pass its path to `npm test --` or `npm run test:integration --`: arguments of `test:full` reach only its second command.
 - Create a spec only with `df-refactor`, `add-test` (`df-ps-scaffold/references/units/add-test.md`), then replace its `test.todo` (for an endpoint, fill its tables) with the scenarios of the approved plan.
 - Expectations come from the requirements, not from the implementation: never copy into a spec what the code happens to return. A failing spec is a reason to check the code first.
 - Use the ordinary `wireX()`, never the factory of one implementation, so the spec works in both environments.

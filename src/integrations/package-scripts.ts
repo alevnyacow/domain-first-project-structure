@@ -1,13 +1,25 @@
 import type { File } from '../file-system';
 import { input, select } from '../interaction';
 
+export const updatePackageScripts = (
+    file: File,
+    scripts: Record<string, string>
+) => {
+    const original = file.data;
+    const manifest = JSON.parse(original);
+    if (JSON.stringify(manifest.scripts) === JSON.stringify(scripts)) return;
+    manifest.scripts = scripts;
+    const indent = original.match(/\n([\t ]+)"/)?.[1] ?? '  ';
+    file.update(`${JSON.stringify(manifest, null, indent)}\n`);
+};
+
 export const addPackageScripts = async (
     file: File,
     additions: Record<string, string>
 ) => {
-    const original = file.data;
-    const manifest = JSON.parse(original);
-    const scripts: Record<string, string> = { ...manifest.scripts };
+    const scripts: Record<string, string> = {
+        ...JSON.parse(file.data).scripts
+    };
     const selected: Record<string, string> = {};
 
     for (const [name, command] of Object.entries(additions)) {
@@ -36,11 +48,7 @@ export const addPackageScripts = async (
         selected[name] = target;
     }
 
-    if (JSON.stringify(manifest.scripts) !== JSON.stringify(scripts)) {
-        manifest.scripts = scripts;
-        const indent = original.match(/\n([\t ]+)"/)?.[1] ?? '  ';
-        file.update(`${JSON.stringify(manifest, null, indent)}\n`);
-    }
+    if (Object.keys(selected).length) updatePackageScripts(file, scripts);
     return selected;
 };
 

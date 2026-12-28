@@ -36,6 +36,7 @@ import {
     svelteToUIPropsManualStep,
     svelteToUIPropsStep
 } from './upgrade-svelte';
+import { testFullStep } from './upgrade-test-full';
 
 type Draft = Record<string, unknown>;
 
@@ -244,6 +245,7 @@ export const upgradeSteps: UpgradeStep[] = [
     moduleBarrelImportsStep,
     integrationConfigStep,
     integrationConfigManualStep,
+    testFullStep,
     inMemoryDbWithIdStep,
     svelteSwaggerPageStep,
     svelteSwaggerPackagesStep,

@@ -15,7 +15,7 @@ The CLI never replaces an existing spec: extend that file.
 
 ## Implement
 
-Replace `test.todo` with the plan's scenarios, one `test` each; use the variable from `beforeEach`. The spec runs twice: `npm test` with test implementations, `npm run test:integration` with development ones and a real database. Specs of aggregate roots, entities, value objects, domain services and REST endpoints run only with `npm test`.
+Replace `test.todo` with the plan's scenarios, one `test` each; use the variable from `beforeEach`. The spec runs twice: `npm test` with test implementations, `npm run test:integration` with development ones and a real database; `npm run test:full` does both. Specs of aggregate roots, entities, value objects, domain services and REST endpoints run only with `npm test`.
 
 ```ts
 test('returns only open orders of the customer', async () => {

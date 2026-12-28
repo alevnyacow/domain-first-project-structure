@@ -298,7 +298,7 @@ The endpoint generator and the in-memory DB are what `df-init` scaffolds; as int
 
 ### How to test
 
-A module has one spec next to it, and the command picks the environment: `npm test` runs it on test implementations (the in-memory DB, stubs), `npm run test:integration` runs the same spec on development ones, against PostgreSQL in a container. Specs of the domain model and of REST endpoints run only with `npm test`: they don't depend on the environment.
+A module has one spec next to it, and the command picks the environment: `npm test` runs it on test implementations (the in-memory DB, stubs), `npm run test:integration` runs the same spec on development ones, against PostgreSQL in a container, and `npm run test:full` does both. Specs of the domain model and of REST endpoints run only with `npm test`: they don't depend on the environment.
 
 Specs are not generated with modules. Run `npx df-refactor`, pick the context, choose **Add test** and check the modules: aggregates, entities, value objects, services, use cases, repositories, commands, queries, ports and REST endpoints. The spec wires the module and leaves the behavior to you. One that can't run on test implementations is skipped by `npm test`.
 
@@ -384,7 +384,7 @@ It finds what the project needs, shows every change and applies them together af
 
 From 7.x it splits the config into `project`, `backend` and `frontend`, records `frontend.react.framework` explicitly (`next` when `next` is in `package.json`, otherwise `react`), and moves `defaultPersistenceLayerImplementation` to the first saved primary type of repositories, commands and queries.
 
-From 10.x and earlier it moves every use case, command, query, port, application service and domain service into its own folder, like `application/queries/reminders/` with the query, its spec and an `index.ts`, and rewrites the imports of it across the project. With `wire`, the endpoint generator gets its adapter through its wire; your guards and dependencies stay, and a generator it can't change safely is left to you with instructions. Optional steps make the files of the same context import a module from its folder, as newly generated code does, and let `npm run test:integration` run the specs next to modules. Written specs are never deleted.
+From 10.x and earlier it moves every use case, command, query, port, application service and domain service into its own folder, like `application/queries/reminders/` with the query, its spec and an `index.ts`, and rewrites the imports of it across the project. With `wire`, the endpoint generator gets its adapter through its wire; your guards and dependencies stay, and a generator it can't change safely is left to you with instructions. Optional steps make the files of the same context import a module from its folder, as newly generated code does, and let `npm run test:integration` run the specs next to modules. Another one adds `npm run test:full` when the project has both test scripts. Written specs are never deleted.
 
 Then update the agent skills with `npx df-skills`.
 

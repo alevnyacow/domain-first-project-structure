@@ -993,6 +993,9 @@ A module has one spec, `<module>.spec.ts` next to it, which describes its behavi
 | --- | --- | --- |
 | `npm test` ([Vitest](#vitest)) | `test` | Test implementations: the [in-memory DB](#in-memory-db), stubs. No Docker |
 | `npm run test:integration` ([Testcontainers](#integration-tests-testcontainers-postgresql)) | `development` | Development implementations, against PostgreSQL in a container |
+| `npm run test:full` | both | One after the other; if unit specs fail, the container isn't started |
+
+`test:full` is `npm run test && npm run test:integration`. End-to-end specs are not part of it. It appears once the project has both scripts: Vitest or Testcontainers adds it, whichever is set up second. Arguments after `--` reach only its second command, so to run one file call `npm test` or `npm run test:integration` directly.
 
 So the same expectations are checked against the in-memory implementation and the real one. Specs of aggregate roots, entities, value objects and domain services run only with `npm test`: the domain model is pure, and another environment would repeat the result. So do specs of REST endpoints, whose handlers are replaced. Repository specs run in both. Specs are never generated along with a module: [`Add test`](#add-test) adds them where you want them.
 
@@ -1296,7 +1299,7 @@ The config uses the `postgresql` dialect and reads `DATABASE_URL` through `doten
 | Prompts        | `Replace testing library "<current>" with vitest for generated tests?` (default: No), only when another library is set |
 | Files          | `vitest.config.ts` in the project root                                                                           |
 | Configuration  | `backend.testingLibrary: "vitest"`                                                                                       |
-| Scripts        | `test`, `test:coverage`                                                                                          |
+| Scripts        | `test`, `test:coverage`; [`test:full`](#tests) when `test:integration` exists                                     |
 | `.gitignore`   | `/coverage/`                                                                                                     |
 | Install        | `vitest`, `@vitest/coverage-v8` when missing                                                                    |
 
@@ -1326,7 +1329,7 @@ The config sets `testDir: './specs/e2e'`, an HTML reporter, traces on retry, scr
 | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Files          | Under `specs/integration/`: `vitest.config.ts`, `global-setup.ts`, `setup-env.ts`; `database/database.spec.ts` if missing   |
 | Changed files  | `vitest.config.ts`: `specs/integration/**` is added to the `test.exclude` array that spreads `configDefaults.exclude`, keeping its layout |
-| Scripts        | `test:integration`: `vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only`             |
+| Scripts        | `test:integration`: `vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only`; [`test:full`](#tests) when `test` exists, unless it is the stub of `npm init` or runs Vitest in watch mode |
 | Install        | `--save-dev vitest testcontainers dotenv`, each when missing                                                               |
 | Notes          | The database image and variable and where to change them; with neither a Prisma nor a Drizzle config, a reminder to apply migrations in `global-setup.ts`; when `specs/integration/**` can't be added to `test.exclude` of `vitest.config.ts`, a reminder to add it; the shared database; Docker must be running |
 
@@ -1528,6 +1531,12 @@ Runtime routes and types don't change; only files move.
 | Import modules of the same context from their folders | optional | Inside a context, named imports of `queries/<name>/<name>-query` and the like, its own or of the Shared Kernel, become imports of `queries/<name>` (`<name>/index.js` when the import had an extension). Left as they are: the module's own files, wiring, imports from other contexts, and modules whose `index.ts` doesn't re-export everything from the file |
 | Run the specs next to modules with `test:integration` too | optional | `include` of `specs/integration/vitest.config.ts` gets the specs of contexts and the Shared Kernel, `exclude` those of the domain model and of REST endpoints. Existing specs then also run in `development`, against the container: those that expect an empty database or test implementations may fail there |
 | Run the specs next to modules with `test:integration` too | manual | The same, when `include` or the import from `vitest/config` was changed by hand |
+
+**Steps from 11.0**
+
+| Step | Kind | Change |
+| --- | --- | --- |
+| Add the `test:full` script | optional | `package.json` gets [`test:full`](#tests) when it has `test` and `test:integration` and the name is free. Other scripts stay |
 
 **Steps from 8.11 and 8.12 (Svelte)**
 

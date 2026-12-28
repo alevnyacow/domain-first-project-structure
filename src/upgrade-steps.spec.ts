@@ -389,3 +389,31 @@ test('test:integration of 10.x learns the specs next to modules', async () => {
         'integration-config-manual'
     ]);
 });
+
+test('test:full is offered when both test scripts exist and its name is free', async () => {
+    const both = {
+        test: 'vitest run',
+        'test:integration':
+            'vitest run --config specs/integration/vitest.config.ts'
+    };
+    const scripts = (value: Record<string, string>) =>
+        write('package.json', JSON.stringify({ scripts: value }, null, 4));
+    const incomplete: Record<string, string>[] = [
+        { test: both.test },
+        { 'test:integration': both['test:integration'] },
+        { ...both, 'test:full': 'mine' }
+    ];
+    for (const value of incomplete) {
+        scripts(value);
+        expect((await planUpgrade(current)).planned).toEqual([]);
+    }
+    scripts(both);
+    expect((await planUpgrade(current, () => false)).changed).toBe(false);
+    const { planned } = await planUpgrade(current);
+    expect(planned.map(({ step }) => step.id)).toEqual(['test-full']);
+    writePendingChanges();
+    expect(read('package.json')).toBe(
+        `${JSON.stringify({ scripts: { ...both, 'test:full': 'npm run test && npm run test:integration' } }, null, 4)}\n`
+    );
+    expect((await planUpgrade(current)).planned).toEqual([]);
+});

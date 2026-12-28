@@ -5,11 +5,12 @@ import { confirm } from '../interaction';
 import { ProjectRoot } from '../project-root';
 import { addGitignoreEntry } from './gitignore';
 import { addPackageScripts, describeScripts } from './package-scripts';
-
-export const vitestScripts = {
-    test: 'vitest run --reporter=dot --silent=passed-only',
-    'test:coverage': 'vitest run --coverage --reporter=dot --silent=passed-only'
-};
+import {
+    addTestFullScript,
+    testFullDescription,
+    testFullScript,
+    vitestScripts
+} from './test-full';
 
 export const vitestConfig = (
     rootFolder: string,
@@ -76,7 +77,10 @@ export const addVitest = async (): Promise<string[]> => {
         ...manifest.dependencies,
         ...manifest.devDependencies
     };
-    const selected = await addPackageScripts(manifestFile, vitestScripts);
+    const selected = {
+        ...(await addPackageScripts(manifestFile, vitestScripts)),
+        ...(await addTestFullScript(manifestFile))
+    };
 
     const configFile = new File(path.join(root, 'vitest.config.ts'));
     const content = vitestConfig(
@@ -103,7 +107,8 @@ export const addVitest = async (): Promise<string[]> => {
         ...describeScripts(selected, {
             test: 'run specs in the test environment',
             'test:coverage':
-                'run specs in the test environment with a V8 coverage report in coverage/'
+                'run specs in the test environment with a V8 coverage report in coverage/',
+            [testFullScript]: testFullDescription
         })
     ];
 };

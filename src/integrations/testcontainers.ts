@@ -7,12 +7,13 @@ import { envBranches } from '../wire-branches';
 import { drizzleConfigPath, drizzleScripts } from './drizzle';
 import { addPackageScripts, describeScripts } from './package-scripts';
 import { prismaScripts } from './prisma';
-
-const integrationFolder = 'specs/integration';
-
-export const testcontainersScripts = {
-    'test:integration': `vitest run --config ${integrationFolder}/vitest.config.ts --reporter=dot --silent=passed-only`
-};
+import {
+    addTestFullScript,
+    integrationFolder,
+    testcontainersScripts,
+    testFullDescription,
+    testFullScript
+} from './test-full';
 
 const specsInFolder = `'${integrationFolder}/**/*.spec.ts'`;
 
@@ -208,10 +209,10 @@ export const addTestcontainers = async (): Promise<string[]> => {
         ...manifest.dependencies,
         ...manifest.devDependencies
     };
-    const selected = await addPackageScripts(
-        manifestFile,
-        testcontainersScripts
-    );
+    const selected = {
+        ...(await addPackageScripts(manifestFile, testcontainersScripts)),
+        ...(await addTestFullScript(manifestFile))
+    };
 
     // Migrations run only for the Prisma and Drizzle presets; other setups add their own.
     const presetExists = (relativePath: string) =>
@@ -290,7 +291,8 @@ export const addTestcontainers = async (): Promise<string[]> => {
         'Specs next to modules run in both environments, and all of them share one database here: give each its own data.',
         'Docker must be running for integration specs.',
         ...describeScripts(selected, {
-            'test:integration': `run the specs of modules and of ${integrationFolder} in the development environment, against PostgreSQL in a container`
+            'test:integration': `run the specs of modules and of ${integrationFolder} in the development environment, against PostgreSQL in a container`,
+            [testFullScript]: testFullDescription
         })
     ];
 };
