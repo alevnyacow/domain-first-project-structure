@@ -1,3 +1,10 @@
+# [11.4.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.3.0...v11.4.0) (2026-12-28)
+
+
+### Features
+
+* end-to-end specs run against PostgreSQL in a container, df-refactor ([045844c](https://github.com/alevnyacow/domain-first-project-structure/commit/045844c02ec0c9558096e394c3405e49172ffd9f))
+
 # [11.3.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.2.1...v11.3.0) (2026-12-28)
 
 
