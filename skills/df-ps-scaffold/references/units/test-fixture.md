@@ -4,11 +4,11 @@ When: specs need related data that isn't their subject, e.g. a reminder needs an
 
 ## Generate (outside contexts)
 
-`npx df-refactor` → any context → `Add test fixture` → `Name:` → `Repositories, commands and queries to use:` (checkbox over all contexts and the Shared Kernel, with `wire`).
+`npx df-refactor` → `Add test fixture` (first menu) → `Name without "create" (e.g. user):` → `Repositories, commands and queries to use:` (checkbox over all contexts and the Shared Kernel, with `wire`).
 
 JSON: `npx df-refactor --request` with `{ "operation": "add-test-fixture", "name": "user", "modules": ["identity:UserRepository"] }`, without `context`. IDs: `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`. Without `modules`, nothing is wired.
 
-`specs/fixtures/user.ts` with `createUser`, which wires the chosen modules (`const userRepository = wireUserRepository()`) and returns `{}`. Modules of the same name from different contexts get the context in theirs: `identityRemindersQuery`. An existing fixture is never replaced.
+Name what is created, without the verb: a leading `create-` is dropped. `specs/fixtures/user.ts` with `createUser`, which wires the chosen modules (`const userRepository = wireUserRepository()`) and returns `{}`. Modules of the same name from different contexts get the context in theirs: `identityRemindersQuery`. An existing fixture is never replaced.
 
 ## Implement
 

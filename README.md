@@ -302,7 +302,7 @@ A module has one spec next to it, and the command picks the environment: `npm te
 
 Specs are not generated with modules. Run `npx df-refactor`, pick the context, choose **Add test** and check the modules: aggregates, entities, value objects, services, use cases, repositories, commands, queries, ports and REST endpoints. The spec wires the module and leaves the behavior to you. One that can't run on test implementations is skipped by `npm test`.
 
-When a spec needs related data, such as the user a reminder belongs to, add a fixture: `npx df-refactor` → any context → **Add test fixture**, enter a name and check the repositories, commands and queries of any contexts it uses. You get `createUser` in `specs/fixtures/user.ts` with these modules wired, and fill in the data. Call it in `beforeEach`: each test gets its own user, in memory and in PostgreSQL alike.
+When a spec needs related data, such as the user a reminder belongs to, add a fixture: `npx df-refactor` → **Add test fixture**, enter a name and check the repositories, commands and queries of any contexts it uses. You get `createUser` in `specs/fixtures/user.ts` with these modules wired, and fill in the data. Call it in `beforeEach`: each test gets its own user, in memory and in PostgreSQL alike.
 
 The spec of an endpoint checks only the translation between HTTP and the handler. The generator with its guards and errors is real, and the logic of the use case, command or query is replaced. You fill three tables, each row is a test:
 

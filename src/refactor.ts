@@ -83,10 +83,30 @@ const main = async () => {
             : [])
     ];
 
+    /** Belongs to no context: specs of any of them use it. */
+    const addTestFixture = 'Add test fixture';
     const ownerName = await select({
         message: '@domain-first/project-structure',
-        choices: owners.map((owner) => owner.name)
+        choices: [
+            ...owners.map((owner) => owner.name),
+            ...(backend ? [addTestFixture] : [])
+        ]
     });
+    const checkModuleFolders = () => {
+        try {
+            assertModuleFolders(source.path);
+        } catch (error) {
+            console.log((error as Error).message);
+            process.exit(1);
+        }
+    };
+
+    if (ownerName === addTestFixture) {
+        checkModuleFolders();
+        await addTestFixtureUseCase();
+        return;
+    }
+
     const owner = owners.find((owner) => owner.name === ownerName)!;
 
     if (owner.framework) {
@@ -100,12 +120,7 @@ const main = async () => {
         return;
     }
 
-    try {
-        assertModuleFolders(source.path);
-    } catch (error) {
-        console.log((error as Error).message);
-        process.exit(1);
-    }
+    checkModuleFolders();
 
     const operation = await select({
         message: 'Operation:',
@@ -122,7 +137,6 @@ const main = async () => {
                     ? false
                     : `(${noTestingLibraryMessage})`
             },
-            'Add test fixture',
             'Move or rename',
             'Delete'
         ].filter((x) => !!x)
@@ -135,10 +149,6 @@ const main = async () => {
         }
         case 'Add test': {
             await addTestsUseCase(owner.folder);
-            return;
-        }
-        case 'Add test fixture': {
-            await addTestFixtureUseCase(owner.folder);
             return;
         }
         case 'Move or rename': {

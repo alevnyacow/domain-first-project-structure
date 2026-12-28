@@ -11,11 +11,7 @@ import {
 } from '@rstest/core';
 import { executeAgentRequest } from './agent-cli';
 import { ConfigFile } from './config-file';
-import {
-    discardPendingChanges,
-    Folder,
-    writePendingChanges
-} from './file-system';
+import { discardPendingChanges, writePendingChanges } from './file-system';
 import { addTestFixtureUseCase } from './use-cases';
 
 rstest.mock('@inquirer/prompts', () => ({
@@ -153,15 +149,12 @@ test('only repositories, commands and queries are offered', async () => {
         listed = choices.map((x: any) => x.separator ?? x.name);
         return [];
     }) as any);
-    await addTestFixtureUseCase(
-        new Folder(path.join(project, 'src/bounded-contexts/planning'))
-    );
-    // The context the menu was opened in comes first
+    await addTestFixtureUseCase();
     expect(listed).toEqual([
-        '── planning',
-        'RemindersQuery',
         '── identity',
-        'UserRepository'
+        'UserRepository',
+        '── planning',
+        'RemindersQuery'
     ]);
 });
 
@@ -178,6 +171,20 @@ export const createUser = async () => {
     configure([]);
     await fixture('user');
     expect(read('specs/fixtures/user.ts')).toBe(empty);
+});
+
+test('create at the start of the name is not doubled', async () => {
+    const { files } = await fixture('create-user');
+    expect(files.created).toEqual(['specs/fixtures/user.ts']);
+    expect(read('specs/fixtures/user.ts')).toContain(
+        'export const createUser = async'
+    );
+    await expect(fixture('user')).rejects.toThrow('already exists');
+    await expect(fixture('create-user')).rejects.toThrow(
+        'specs/fixtures/user.ts already exists'
+    );
+    await fixture('creator');
+    expect(read('specs/fixtures/creator.ts')).toContain('const createCreator');
 });
 
 test('a fixture follows renamed modules and keeps used ones from deletion', async () => {

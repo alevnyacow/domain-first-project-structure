@@ -149,7 +149,7 @@ The installed schema is authoritative and rejects unknown fields. `df-scaffold` 
 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths; page names (and `module` of `move-page` / `delete-page`) also allow `:param` segments, path parameters of letters and digits (`orders/:orderId`). Shared Kernel restrictions match the menus.
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
-- `add-test-fixture` takes a `name` and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
+- `add-test-fixture` takes a `name` (a leading `create-` is dropped) and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
 - `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
 - `dependencies` maps each implementation/class name to qualified dependency IDs. Omitted entries keep checked suggestions; an explicit `[]` disables suggestions. Every supplied group must apply to the operation, otherwise nothing is written.
@@ -860,11 +860,12 @@ REST endpoints are never offered as dependencies.
 
 ## `df-refactor`
 
-`npx df-refactor` changes modules that already exist: their dependencies, tests, names and places. Its [run lifecycle](#run-lifecycle), [project root](#project-root), configuration checks and staging are those of `df-scaffold`. It asks where the module lives, then for one operation:
+`npx df-refactor` changes modules that already exist: their dependencies, tests, names and places. Its [run lifecycle](#run-lifecycle), [project root](#project-root), configuration checks and staging are those of `df-scaffold`. It asks where the module lives, then for one operation; test fixtures are added right from the first menu:
 
 | Owner | Shown when | Operations |
 | --- | --- | --- |
-| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Add test`](#add-test), [`Add test fixture`](#add-test-fixture), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
+| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Add test`](#add-test), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
+| [`Add test fixture`](#add-test-fixture) | `backend` is configured | Runs at once: a fixture belongs to no context |
 | `React` or `Svelte` | `frontend.react` or `frontend.svelte` is configured | [`Move or rename …`](#move-or-rename-page--widget), [`Delete …`](#delete-page--widget) of pages, widgets, UI-kit components and shared hooks (Svelte: shared models) |
 
 It needs the backend or the frontend configured; with neither it prints `Neither backend nor frontend is configured: run df-init --section backend or df-init --section frontend.` and exits with 1.
@@ -899,7 +900,7 @@ Each gets one spec next to it, described in [Tests](#tests). An existing spec is
 
 The in-memory DB doesn't check foreign keys. A spec that saves reminders of a user who doesn't exist passes with `npm test` and rightly fails with `npm run test:integration`. Such related data comes from a fixture: a function that creates it, shared by specs of any context.
 
-`Add test fixture` creates it, whatever context the menu was opened in. **Prompts**: `Name:` (kebab-case), then with `wire` `Repositories, commands and queries to use:`, a checkbox over all contexts, the selected one first, skipped when there are none.
+`Add test fixture` in the first menu of `df-refactor` creates it. **Prompts**: `Name without "create" (e.g. user):` (kebab-case; a leading `create-` is dropped), then with `wire` `Repositories, commands and queries to use:`, a checkbox over all contexts, skipped when there are none.
 
 **Output**: `specs/fixtures/<name>.ts` with `create<Name>`. An existing fixture is never replaced.
 

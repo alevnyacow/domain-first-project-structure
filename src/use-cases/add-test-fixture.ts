@@ -67,39 +67,33 @@ ${constants ? `${constants}\n` : ''}    // Create the data here and return what 
 `.trimStart();
 };
 
-/**
- * Data for specs of any context, so it lies outside of them. The menu lists
- * modules of the context it was opened in first.
- */
-export const addTestFixtureUseCase = async (ownerFolder?: Folder) => {
+/** `create` is added to the function anyway: `create-user` is `user`. */
+const withoutCreate = (name: string) => name.replace(/^create-/, '');
+
+/** Data for specs of any context, so it lies outside of them. */
+export const addTestFixtureUseCase = async () => {
     const folder = new Folder(new ProjectRoot().path).subitem([
         'specs',
         'fixtures'
     ]);
     const fileOf = (name: string) => path.join(folder.path, `${name}.ts`);
-    const name = await input({
+    const entered = await input({
         key: 'name',
-        message: 'Name: ',
+        message: 'Name without "create" (e.g. user): ',
         validate: (value) => {
             if (!kebabName.test(value))
                 return 'Use lowercase kebab-case, e.g. user or user-with-orders.';
-            return new File(fileOf(value)).exists
-                ? `specs/fixtures/${value}.ts already exists.`
+            const name = withoutCreate(value);
+            return new File(fileOf(name)).exists
+                ? `specs/fixtures/${name}.ts already exists.`
                 : true;
         }
     });
 
+    const name = withoutCreate(entered);
+
     const modules = fixtureModules();
-    const isOwn = ({ wireFile }: WiredModule) =>
-        !!ownerFolder && wireFile.startsWith(ownerFolder.path + path.sep);
-    const contexts = [
-        ...new Set(
-            [
-                ...modules.filter(isOwn),
-                ...modules.filter((module) => !isOwn(module))
-            ].map(contextOf)
-        )
-    ];
+    const contexts = [...new Set(modules.map(contextOf))];
     const chosen = modules.length
         ? await checkbox<WiredModule>({
               key: 'modules',

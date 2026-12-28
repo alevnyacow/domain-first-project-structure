@@ -154,7 +154,7 @@ const backendRefactorOperations = [
     operation('add-test-fixture', {
         ...common,
         name: name.describe(
-            'Kebab-case: user-with-orders gives createUserWithOrders in specs/fixtures/user-with-orders.ts.'
+            'Kebab-case: user-with-orders gives createUserWithOrders in specs/fixtures/user-with-orders.ts. A leading create- is dropped.'
         ),
         modules: z
             .array(id)
