@@ -77,6 +77,20 @@ const freeName = (
     return `${names.at(-1)}${number}`;
 };
 
+/** `createUser` → `user`, or `createdUser` when it is taken. */
+export const fixtureVariable = (
+    name: string,
+    reserved: ReadonlySet<string>,
+    source = ''
+) => {
+    const subject = name.slice('create'.length);
+    return freeName(
+        source,
+        [subject[0].toLowerCase() + subject.slice(1), `created${subject}`],
+        reserved
+    );
+};
+
 /** Without an import from the library, its functions are global. */
 const importBeforeEach = (source: string, testingLibrary: string) => {
     const library = testingLibrary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -111,12 +125,7 @@ export const withFixtures = (
     for (const { name, file } of fixtures) {
         const taken = `${result}\n${added.map((x) => x.variable).join('\n')}`;
         const create = freeName(taken, [name, `${name}Fixture`], reserved);
-        const subject = name.slice('create'.length);
-        const variable = freeName(
-            taken,
-            [subject[0].toLowerCase() + subject.slice(1), `created${subject}`],
-            reserved
-        );
+        const variable = fixtureVariable(name, reserved, taken);
         lastImport = `import { ${create === name ? name : `${name} as ${create}`} } from '${relativeImport(specFile, file)}'`;
         result = addImport(result, lastImport);
         added.push({ variable, create });

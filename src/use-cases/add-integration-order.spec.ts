@@ -51,10 +51,7 @@ test('integration tests selected with Prisma and Vitest see their changes', asyn
     try {
         await addIntegration();
         expect(
-            fs.readFileSync(
-                path.join(root, 'specs/integration/global-setup.ts'),
-                'utf8'
-            )
+            fs.readFileSync(path.join(root, 'specs/database.ts'), 'utf8')
         ).toContain('prisma db migrate');
         const output = stripVTControlCharacters(log.mock.lastCall?.[0]);
         expect(output).toContain(

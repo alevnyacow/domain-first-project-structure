@@ -5,6 +5,13 @@ import { sourceSpecPatterns, unitOnlySpecPatterns } from '../module-specs';
 import { ProjectRoot } from '../project-root';
 import { envBranches } from '../wire-branches';
 import { drizzleConfigPath, drizzleScripts } from './drizzle';
+import {
+    connectE2eDatabase,
+    databaseFile,
+    databaseFromGlobalSetup,
+    e2eDatabaseDescriptions,
+    integrationGlobalSetup
+} from './e2e-database';
 import { addPackageScripts, describeScripts } from './package-scripts';
 import { prismaScripts } from './prisma';
 import {
@@ -83,14 +90,15 @@ ${integrationInclude(rootFolder)}
 `;
 };
 
-export const testcontainersGlobalSetup = (migrationCommands: string[] = []) => {
+/** `specs/database.ts`: integration and end-to-end specs share it. */
+export const databaseSource = (migrationCommands: string[] = []) => {
     const migrations = migrationCommands.length
         ? `
     // dotenv in the ORM config does not override an already set variable
 ${migrationCommands
     .map(
         (command) => `    execSync(${JSON.stringify(command)}, {
-        cwd: project.config.root,
+        cwd: process.cwd(),
         env: { ...process.env, DATABASE_URL: databaseUrl },
         // On failure the error carries the command's output
         stdio: 'pipe'
@@ -102,13 +110,6 @@ ${migrationCommands
     // Apply your migrations to databaseUrl here.
 `;
     return `${migrationCommands.length ? "import { execSync } from 'node:child_process';\n" : ''}import { GenericContainer, Wait } from 'testcontainers';
-import type { TestProject } from 'vitest/node';
-
-declare module 'vitest' {
-    export interface ProvidedContext {
-        databaseUrl: string;
-    }
-}
 
 const POSTGRES_IMAGE = 'postgres:15';
 const POSTGRES_PORT = 5432;
@@ -116,7 +117,8 @@ const POSTGRES_USER = 'test';
 const POSTGRES_PASSWORD = 'test';
 const POSTGRES_DB = 'test';
 
-export default async function setup(project: TestProject) {
+/** Integration and end-to-end specs run against it, each run against a new one. */
+export const startDatabase = async () => {
     const container = await new GenericContainer(POSTGRES_IMAGE)
         .withEnvironment({ POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB })
         .withExposedPorts(POSTGRES_PORT)
@@ -137,12 +139,13 @@ export default async function setup(project: TestProject) {
 
     const databaseUrl = \`postgresql://\${POSTGRES_USER}:\${POSTGRES_PASSWORD}@\${container.getHost()}:\${container.getMappedPort(POSTGRES_PORT)}/\${POSTGRES_DB}\`;
 ${migrations}
-    project.provide('databaseUrl', databaseUrl);
-
-    return async () => {
-        await container.stop();
+    return {
+        databaseUrl,
+        stop: async () => {
+            await container.stop();
+        }
     };
-}
+};
 `;
 };
 
@@ -245,10 +248,23 @@ export const addTestcontainers = async (): Promise<string[]> => {
             Boolean(dependencies['@domain-first/handlers-next'])
         )
     );
-    stageFile(
-        path.join(folder, 'global-setup.ts'),
-        testcontainersGlobalSetup(migrationCommands)
-    );
+    const database = new File(path.join(root, databaseFile));
+    const globalSetup = new File(path.join(folder, 'global-setup.ts'));
+    // Of 11.3 and earlier: its image and migrations move, not the defaults
+    const moved =
+        !database.exists && globalSetup.exists
+            ? databaseFromGlobalSetup(globalSetup.data)
+            : undefined;
+    if (moved) {
+        database.data = moved;
+        globalSetup.update(integrationGlobalSetup);
+    } else {
+        stageFile(
+            path.join(root, databaseFile),
+            databaseSource(migrationCommands)
+        );
+        stageFile(globalSetup.path, integrationGlobalSetup);
+    }
     stageFile(path.join(folder, 'setup-env.ts'), testcontainersSetupEnv);
     // The example is a starting point; edits to it are never overwritten.
     const example = new File(path.join(folder, 'database/database.spec.ts'));
@@ -265,6 +281,8 @@ export const addTestcontainers = async (): Promise<string[]> => {
         }
     }
 
+    const e2e = await connectE2eDatabase(root);
+
     const missing = ['vitest', 'testcontainers', 'dotenv'].filter(
         (name) => !dependencies[name]
     );
@@ -272,12 +290,10 @@ export const addTestcontainers = async (): Promise<string[]> => {
         ...(missing.length
             ? [`npm install --save-dev ${missing.join(' ')}`]
             : []),
-        `Integration specs run against postgres:15 and get its address in DATABASE_URL. Change the image, credentials and connection string in ${integrationFolder}/global-setup.ts, and the variable name in ${integrationFolder}/setup-env.ts.`,
+        `Integration specs run against postgres:15 and get its address in DATABASE_URL. Change the image, credentials and connection string in ${databaseFile}, and the variable name in ${integrationFolder}/setup-env.ts.`,
         ...(migrationCommands.length
             ? []
-            : [
-                  `Apply your migrations in ${integrationFolder}/global-setup.ts.`
-              ]),
+            : [`Apply your migrations in ${databaseFile}.`]),
         ...(excludedFromUnitTests
             ? []
             : [
@@ -293,6 +309,8 @@ export const addTestcontainers = async (): Promise<string[]> => {
         ...describeScripts(selected, {
             'test:integration': `run the specs of modules and of ${integrationFolder} in the development environment, against PostgreSQL in a container`,
             [testFullScript]: testFullDescription
-        })
+        }),
+        ...e2e.notes,
+        ...describeScripts(e2e.selected, e2eDatabaseDescriptions)
     ];
 };

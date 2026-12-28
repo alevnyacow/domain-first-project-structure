@@ -9,6 +9,7 @@ import * as useCases from './use-cases';
 
 rstest.mock('@inquirer/prompts', () => ({ select: rstest.fn() }));
 rstest.mock('./use-cases', () => ({
+    addE2eTestUseCase: rstest.fn(),
     addFixtureToTestUseCase: rstest.fn(),
     addTestFixtureUseCase: rstest.fn(),
     addTestsUseCase: rstest.fn(),
@@ -18,6 +19,7 @@ rstest.mock('./use-cases', () => ({
     moveReactModuleUseCase: rstest.fn(),
     wireDependency: rstest.fn(),
     noFixturesMessage: 'no fixtures',
+    noPlaywrightMessage: 'no playwright',
     noTestingLibraryMessage: 'no library'
 }));
 
@@ -126,6 +128,7 @@ test('a fixture asks for no place; without one there is nothing to add', async (
     const menus = await run(['Tests', 'New fixture']);
     expect(menus['Tests:']).toEqual([
         'New test',
+        'New e2e test (no playwright)',
         'New fixture',
         'Add fixture to test (no fixtures)'
     ]);
@@ -147,15 +150,26 @@ test('without a testing library only fixtures can be added', async () => {
     });
     expect(menus['Tests:']).toEqual([
         'New test (no library)',
+        'New e2e test (no playwright)',
         'New fixture',
         'Add fixture to test (no library)'
     ]);
 });
 
+test('an e2e test needs only Playwright', async () => {
+    const config = path.join(project, 'playwright.config.ts');
+    fs.writeFileSync(config, '');
+    const menus = await run(['Tests', 'New e2e test'], { backendOwners: [] });
+    fs.rmSync(config);
+    expect(menus['Tests:']).toEqual(['New e2e test']);
+    expect(useCases.addE2eTestUseCase).toHaveBeenCalled();
+    expect(checkBackend).not.toHaveBeenCalled();
+});
+
 test('a single place is not asked for', async () => {
     const menus = await run(['Move or rename', 'Page'], { backendOwners: [] });
     expect(menus).toEqual({
-        [title]: ['Move or rename', 'Delete'],
+        [title]: ['Move or rename', 'Delete', 'Tests'],
         'What:': ['Page', 'Widget', 'UI-kit component', 'Shared hook']
     });
     expect(useCases.moveReactModuleUseCase).toHaveBeenCalledWith(

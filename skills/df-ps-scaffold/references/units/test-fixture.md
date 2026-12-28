@@ -29,6 +29,6 @@ export const createUser = async () => {
 ```
 
 - New data with unique ids on every call: a shared user would make counts depend on other specs.
-- Call it from `beforeEach` or the test, never at the top level of a file.
+- Call it from `beforeEach` or the test, in end-to-end specs from the test; never at the top level of a file.
 - Only through the wired modules: the same fixture then works in both environments. Data no module writes (e.g. users of an auth library): an `envBranchedWire` that inserts through the ORM service in `development` and does nothing in `test`.
 - No expectations here, and no business scenarios: those are in specs.

@@ -7,6 +7,7 @@ import {
     type AgentCommand,
     backendRefactorOperationNames,
     contextlessOperations,
+    e2eTestOperation,
     requestSchemaFor
 } from './agent-requests';
 import { findBackendUnits } from './backend-module-move';
@@ -56,6 +57,7 @@ import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
 import { findFixtures } from './test-fixtures';
 import {
+    addE2eTestUseCase,
     addFixtureToTestUseCase,
     addIntegration,
     addTestFixtureUseCase,
@@ -194,7 +196,8 @@ const frontendOf = (
     request: AgentRequest
 ): FrontendFramework | undefined =>
     command === 'df-refactor'
-        ? isBackendRequest(command, request)
+        ? isBackendRequest(command, request) ||
+          request.operation === e2eTestOperation
             ? undefined
             : (configuredFrontend() ?? 'react')
         : frontendFrameworkOf(command);
@@ -355,7 +358,7 @@ export const describeAgentCommand = (command: AgentCommand) => {
                             )
                           : undefined
                   })),
-                  fixtures: config?.backend
+                  fixtures: configured
                       ? findFixtures().map(({ name, file }) => ({
                             id: name,
                             file: relative(file)
@@ -651,7 +654,9 @@ export const executeAgentRequest = async (
                 if (request.operation === 'bounded-context')
                     await scaffoldNewBoundedContextUseCase();
                 else await executeScaffold(request, owner!);
-            } else if (request.operation === 'add-test-fixture')
+            } else if (request.operation === e2eTestOperation)
+                await addE2eTestUseCase();
+            else if (request.operation === 'add-test-fixture')
                 await addTestFixtureUseCase();
             else if (owner) await executeRefactor(request, owner);
             else if (frontendOf(command, request))

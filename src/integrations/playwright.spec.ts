@@ -70,7 +70,7 @@ test('adds config, example spec, script and gitignore entries with deferred writ
     expect(steps).toEqual([
         'npm install --save-dev @playwright/test',
         'npx playwright install --with-deps',
-        'npm run test:e2e — start the dev server and run end-to-end specs from specs/e2e'
+        'npm run test:e2e — run end-to-end specs from specs/e2e'
     ]);
     expect(fs.readFileSync(configPath, 'utf8')).not.toContain(
         "channel: 'chrome'"
@@ -93,6 +93,6 @@ test('skips installed package', async () => {
     setup({ devDependencies: { '@playwright/test': '^1.0.0' } });
     expect(await addPlaywright()).toEqual([
         'npx playwright install --with-deps',
-        'npm run test:e2e — start the dev server and run end-to-end specs from specs/e2e'
+        'npm run test:e2e — run end-to-end specs from specs/e2e'
     ]);
 });

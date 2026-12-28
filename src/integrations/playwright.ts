@@ -1,14 +1,21 @@
 import path from 'node:path';
 import { File } from '../file-system';
 import { ProjectRoot } from '../project-root';
+import {
+    connectE2eDatabase,
+    e2eDatabaseDescriptions,
+    playwrightScripts
+} from './e2e-database';
 import { addGitignoreEntry } from './gitignore';
 import { addPackageScripts, describeScripts } from './package-scripts';
 
-export const playwrightScripts = {
-    'test:e2e': 'playwright test'
-};
-
 export const playwrightConfig = `import { defineConfig, devices } from '@playwright/test';
+
+// Set by specs/e2e/run.ts, which starts a separate app against a database in a container
+const ownPort = process.env.E2E_PORT;
+const port = ownPort ?? '3000';
+const url = \`http://localhost:\${port}\`;
+const startApp = ownPort ? \`npm run dev -- --port \${port}\` : 'npm run dev';
 
 export default defineConfig({
     testDir: './specs/e2e',
@@ -18,7 +25,7 @@ export default defineConfig({
     workers: process.env.CI ? 1 : undefined,
     reporter: 'html',
     use: {
-        baseURL: 'http://localhost:3000',
+        baseURL: url,
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure'
@@ -53,11 +60,12 @@ export default defineConfig({
         // as soon as Playwright is gone.
         command:
             process.platform === 'win32'
-                ? 'npm run dev'
-                : \`npm run dev & while kill -0 \${process.pid} 2>/dev/null && kill -0 $! 2>/dev/null; do sleep 1; done; kill 0\`,
-        url: 'http://localhost:3000',
+                ? startApp
+                : \`\${startApp} & while kill -0 \${process.pid} 2>/dev/null && kill -0 $! 2>/dev/null; do sleep 1; done; kill 0\`,
+        url,
         timeout: 120000,
-        reuseExistingServer: !process.env.CI
+        // The app you develop with works with another database
+        reuseExistingServer: !ownPort && !process.env.CI
     }
 });
 `;
@@ -95,8 +103,6 @@ export const addPlaywright = async (): Promise<string[]> => {
         ...manifest.dependencies,
         ...manifest.devDependencies
     };
-    const selected = await addPackageScripts(manifestFile, playwrightScripts);
-
     const configFile = new File(path.join(root, 'playwright.config.ts'));
     if (!configFile.exists || configFile.data !== playwrightConfig) {
         configFile.data = playwrightConfig;
@@ -112,14 +118,24 @@ export const addPlaywright = async (): Promise<string[]> => {
     }
     for (const entry of gitignoreEntries) addGitignoreEntry(root, entry);
 
+    const { connected, selected, notes } = await connectE2eDatabase(root);
+    const scripts = connected
+        ? selected
+        : await addPackageScripts(manifestFile, playwrightScripts);
+
     return [
         ...(dependencies['@playwright/test']
             ? []
             : ['npm install --save-dev @playwright/test']),
         'npx playwright install --with-deps',
-        ...describeScripts(selected, {
-            'test:e2e':
-                'start the dev server and run end-to-end specs from specs/e2e'
-        })
+        ...notes,
+        ...describeScripts(
+            scripts,
+            connected
+                ? e2eDatabaseDescriptions
+                : {
+                      'test:e2e': 'run end-to-end specs from specs/e2e'
+                  }
+        )
     ];
 };

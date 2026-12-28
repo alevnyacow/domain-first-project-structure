@@ -9,6 +9,7 @@ import {
 } from './config-file';
 import { implementationLabelSchema } from './implementation-options-schema';
 import { hasDependency } from './integrations/missing-domain-first-packages';
+import { e2eDatabaseStep } from './upgrade-e2e-database';
 import { inMemoryDbWithIdStep } from './upgrade-in-memory-db';
 import {
     integrationConfigManualStep,
@@ -246,6 +247,7 @@ export const upgradeSteps: UpgradeStep[] = [
     integrationConfigStep,
     integrationConfigManualStep,
     testFullStep,
+    e2eDatabaseStep,
     inMemoryDbWithIdStep,
     svelteSwaggerPageStep,
     svelteSwaggerPackagesStep,

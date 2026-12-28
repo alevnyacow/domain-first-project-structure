@@ -59,21 +59,28 @@ const setup = (
         project,
         configPath: path.join(folder, 'vitest.config.ts'),
         globalSetupPath: path.join(folder, 'global-setup.ts'),
+        databasePath: path.join(project, 'specs/database.ts'),
         setupEnvPath: path.join(folder, 'setup-env.ts'),
         specPath: path.join(folder, 'database/database.spec.ts')
     };
 };
 
 const notes = [
-    'Integration specs run against postgres:15 and get its address in DATABASE_URL. Change the image, credentials and connection string in specs/integration/global-setup.ts, and the variable name in specs/integration/setup-env.ts.',
+    'Integration specs run against postgres:15 and get its address in DATABASE_URL. Change the image, credentials and connection string in specs/database.ts, and the variable name in specs/integration/setup-env.ts.',
     'Specs next to modules run in both environments, and all of them share one database here: give each its own data.',
     'Docker must be running for integration specs.',
     'npm run test:integration — run the specs of modules and of specs/integration in the development environment, against PostgreSQL in a container'
 ];
 
 test('adds config, setup files, example spec and script with deferred writes', async () => {
-    const { project, configPath, globalSetupPath, setupEnvPath, specPath } =
-        setup({ scripts: { test: 'vitest run' } }, { withPrisma: true });
+    const {
+        project,
+        configPath,
+        globalSetupPath,
+        databasePath,
+        setupEnvPath,
+        specPath
+    } = setup({ scripts: { test: 'vitest run' } }, { withPrisma: true });
     const steps = await addTestcontainers();
     expect(fs.existsSync(configPath)).toBe(false);
     writePendingChanges();
@@ -99,7 +106,10 @@ test('adds config, setup files, example spec and script with deferred writes', a
     expect(config).not.toContain('repository');
     expect(config).toContain("env: { NODE_ENV: 'development' }");
     expect(config).not.toContain('@domain-first/handlers-next');
-    const globalSetup = fs.readFileSync(globalSetupPath, 'utf8');
+    expect(fs.readFileSync(globalSetupPath, 'utf8')).toContain(
+        'await startDatabase()'
+    );
+    const globalSetup = fs.readFileSync(databasePath, 'utf8');
     expect(globalSetup).toContain("const POSTGRES_IMAGE = 'postgres:15';");
     expect(globalSetup).toContain(
         'npx prisma db migrate --config \\"src/shared-kernel/infrastructure/prisma/prisma.config.ts\\"'
@@ -197,7 +207,7 @@ test('test:full runs renamed scripts and asks when its name is taken', async () 
 });
 
 test('without Prisma leaves migrations to the project', async () => {
-    const { globalSetupPath } = setup({
+    const { globalSetupPath, databasePath } = setup({
         devDependencies: { vitest: '^5.0.0', testcontainers: '^12.0.0' },
         dependencies: {
             dotenv: '^18.0.0',
@@ -206,7 +216,7 @@ test('without Prisma leaves migrations to the project', async () => {
     });
     const steps = await addTestcontainers();
     writePendingChanges();
-    const globalSetup = fs.readFileSync(globalSetupPath, 'utf8');
+    const globalSetup = fs.readFileSync(databasePath, 'utf8');
     expect(globalSetup).not.toContain('execSync');
     expect(globalSetup).toContain('Apply your migrations to databaseUrl here');
     expect(
@@ -217,7 +227,7 @@ test('without Prisma leaves migrations to the project', async () => {
     ).toContain("inline: ['@domain-first/handlers-next']");
     expect(steps).toEqual([
         notes[0],
-        'Apply your migrations in specs/integration/global-setup.ts.',
+        'Apply your migrations in specs/database.ts.',
         ...notes.slice(1)
     ]);
 });
@@ -323,7 +333,7 @@ test('with default wire branches, the NODE_ENV setup needs no note', async () =>
 });
 
 test('applies Drizzle migrations, after Prisma ones when both are set up', async () => {
-    const { project, globalSetupPath } = setup({});
+    const { project, databasePath } = setup({});
     const drizzleFolder = path.join(
         project,
         'src/shared-kernel/infrastructure/drizzle'
@@ -334,7 +344,7 @@ test('applies Drizzle migrations, after Prisma ones when both are set up', async
     writePendingChanges();
     const drizzleMigrate =
         'npx drizzle-kit migrate --config \\"src/shared-kernel/infrastructure/drizzle/drizzle.config.ts\\"';
-    const globalSetup = fs.readFileSync(globalSetupPath, 'utf8');
+    const globalSetup = fs.readFileSync(databasePath, 'utf8');
     expect(globalSetup).toContain(
         "import { execSync } from 'node:child_process';"
     );
@@ -350,7 +360,7 @@ test('applies Drizzle migrations, after Prisma ones when both are set up', async
     fs.writeFileSync(path.join(prismaFolder, 'prisma.config.ts'), '');
     await addTestcontainers();
     writePendingChanges();
-    const both = fs.readFileSync(globalSetupPath, 'utf8');
+    const both = fs.readFileSync(databasePath, 'utf8');
     expect(both.match(/execSync\(/g)).toHaveLength(2);
     expect(both.indexOf('prisma db migrate')).toBeLessThan(
         both.indexOf(drizzleMigrate)

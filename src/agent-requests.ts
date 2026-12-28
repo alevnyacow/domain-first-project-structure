@@ -206,6 +206,18 @@ const backendRefactorOperations = [
             )
     })
 ] as const;
+/** Needs neither the backend nor the frontend section: only Playwright. */
+export const e2eTestOperation = 'add-e2e-test';
+const e2eRefactorOperation = operation(e2eTestOperation, {
+    ...common,
+    name: name.describe(
+        'Kebab-case: checkout gives specs/e2e/checkout/checkout.e2e.spec.ts.'
+    ),
+    fixtures: z
+        .array(id)
+        .optional()
+        .describe('Exact IDs from fixtures[] of --describe. Omitted: none.')
+});
 export const backendRefactorOperationNames: readonly string[] =
     backendRefactorOperations.map((option) => option.shape.operation.value);
 /** Requests of df-react and df-svelte: new frontend modules. */
@@ -274,6 +286,7 @@ export const refactorRequestSchema = (
 ) =>
     z.discriminatedUnion('operation', [
         ...backendRefactorOperations,
+        e2eRefactorOperation,
         ...(framework === 'svelte'
             ? frontendRefactorOperations('SvelteKit', 'shared-model')
             : frontendRefactorOperations('Next.js', 'shared-hook'))

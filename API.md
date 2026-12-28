@@ -34,6 +34,7 @@ Technical specification of the command-line interface of `@domain-first/project-
 - [`df-refactor`](#df-refactor)
     - [Wire dependency](#wire-dependency)
     - [New test](#new-test)
+    - [New e2e test](#new-e2e-test)
     - [New fixture](#new-fixture)
     - [Add fixture to test](#add-fixture-to-test)
     - [Move or rename](#move-or-rename)
@@ -148,11 +149,12 @@ Each context also lists `tests`: every module a [spec](#tests) can be added to, 
 
 ### Operations and options
 
-The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `add-test`, `add-fixture-to-test`, `move`, `delete`, each with a `context`, and `add-test-fixture` without one, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
+The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `add-test`, `add-fixture-to-test`, `move`, `delete`, each with a `context`, and `add-test-fixture` and `add-e2e-test` without one, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths; page names (and `module` of `move-page` / `delete-page`) also allow `:param` segments, path parameters of letters and digits (`orders/:orderId`). Shared Kernel restrictions match the menus.
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
 - `add-test-fixture` takes a `name` (a leading `create-` is dropped) and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
+- `add-e2e-test` takes a `name` and optional `fixtures`, a list of `project.fixtures[].id`. Without Playwright it returns `E2E_NOT_CONFIGURED`.
 - `add-fixture-to-test` takes `module`, a `tests[].id` whose spec exists, and `fixtures`, a nonempty list of `project.fixtures[].id` (`createUser`).
 - `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
@@ -872,6 +874,7 @@ REST endpoints are never offered as dependencies.
 | `Delete` | Always | The same: [Delete](#delete), [frontend modules](#delete-page--widget) |
 | [`Wire dependency`](#wire-dependency) | `backend` with `wire` | A bounded context or the Shared Kernel |
 | `Tests` → [`New test`](#new-test) | `backend` | A bounded context or the Shared Kernel |
+| `Tests` → [`New e2e test`](#new-e2e-test) | Always, disabled without Playwright | Not asked |
 | `Tests` → [`New fixture`](#new-fixture) | `backend` | Not asked: a fixture belongs to no context |
 | `Tests` → [`Add fixture to test`](#add-fixture-to-test) | `backend` | A bounded context or the Shared Kernel |
 
@@ -879,7 +882,7 @@ REST endpoints are never offered as dependencies.
 
 It needs the backend or the frontend configured; with neither it prints `Neither backend nor frontend is configured: run df-init --section backend or df-init --section frontend.` and exits with 1.
 
-In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `add-test`, `add-fixture-to-test`, `move` and `delete`, each with a `context`, and `add-test-fixture` without one; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
+In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `add-test`, `add-fixture-to-test`, `move` and `delete`, each with a `context`, and `add-test-fixture` without one; they need `backend`. `add-e2e-test` needs only Playwright. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
 
 ### Wire dependency
 
@@ -904,6 +907,31 @@ Each gets one spec next to it, described in [Tests](#tests). An existing spec is
 - a contract is in-memory in `development` too, so its spec never reaches the database;
 - `test:integration` is missing, or doesn't run specs next to modules yet;
 - the spec of an endpoint needs `@domain-first/handlers-next` in `test.server.deps.inline` of `vitest.config.ts`, which the [Vitest](#vitest) integration writes.
+
+### New e2e test
+
+`Tests` → `New e2e test` creates an end-to-end spec for [Playwright](#playwright). It needs `playwright.config.*` and neither the backend nor the frontend section.
+
+**Prompts**: `Name (e.g. checkout):` (kebab-case), then `Fixtures:`, a checkbox of the `create…` functions of `specs/fixtures/`, skipped when there are none.
+
+**Output**: `specs/e2e/<name>/<name>.e2e.spec.ts`, and `README.MD` for its user stories if missing. An existing spec is never replaced.
+
+```ts
+import { expect, test } from '@playwright/test'
+import { createUser } from '../../fixtures/user'
+
+test.describe('checkout', () => {
+    test('opens the page', async ({ page }) => {
+        const user = await createUser()
+
+        await page.goto('/')
+
+        await expect(page).toHaveURL('/')
+    })
+})
+```
+
+Fixtures are called inside the test: specs run in parallel in several browsers against one database, so each creates its own data. Without a [database for end-to-end specs](#end-to-end-specs) the CLI warns that fixtures write to the one you develop with.
 
 ### New fixture
 
@@ -1064,7 +1092,7 @@ A module has one spec, `<module>.spec.ts` next to it, which describes its behavi
 | `npm run test:integration` ([Testcontainers](#integration-tests-testcontainers-postgresql)) | `development` | Development implementations, against PostgreSQL in a container |
 | `npm run test:full` | both | One after the other; if unit specs fail, the container isn't started |
 
-`test:full` is `npm run test && npm run test:integration`. End-to-end specs are not part of it. It appears once the project has both scripts: Vitest or Testcontainers adds it, whichever is set up second. Arguments after `--` reach only its second command, so to run one file call `npm test` or `npm run test:integration` directly.
+`test:full` is `npm run test && npm run test:integration`. [End-to-end specs](#end-to-end-specs) are not part of it. It appears once the project has both scripts: Vitest or Testcontainers adds it, whichever is set up second. Arguments after `--` reach only its second command, so to run one file call `npm test` or `npm run test:integration` directly.
 
 So the same expectations are checked against the in-memory implementation and the real one. Specs of aggregate roots, entities, value objects and domain services run only with `npm test`: the domain model is pure, and another environment would repeat the result. So do specs of REST endpoints, whose handlers are replaced. Repository specs run in both. Specs are never generated along with a module: [`New test`](#new-test) adds them where you want them.
 
@@ -1109,6 +1137,23 @@ Writing them:
 - With custom [branches](#envbranchedwire), `currentBranch` decides what both runs use.
 
 Related data a spec needs, such as the user a reminder belongs to, comes from a [fixture](#new-fixture).
+
+### End-to-end specs
+
+With [Playwright](#playwright) and [Testcontainers](#integration-tests-testcontainers-postgresql), added in any order, end-to-end specs get a database of their own:
+
+| Command | App | Database |
+| --- | --- | --- |
+| `npm run test:e2e` | A separate one, on port 3100 | A new PostgreSQL in a container, removed after the run |
+| `npm run test:e2e:dev` | The running `npm run dev`, or a new one on port 3000 | The one in `.env` |
+
+`specs/e2e/run.ts` starts the database before Playwright, because Playwright starts the app before its `globalSetup`. The app and the specs get the same `DATABASE_URL` and `NODE_ENV=development`, so a [fixture](#new-fixture) called in a spec writes where the app reads. Arguments go to Playwright: `npm run test:e2e -- checkout --project=chromium`.
+
+- `specs/database.ts` starts the container and applies migrations for integration and end-to-end specs alike. Data that every spec only reads, such as roles or currencies, can be inserted there after the migrations; everything a test changes comes from fixtures inside the test.
+- The app is started with `npm run dev -- --port 3100`. If your `dev` script doesn't pass arguments on, change `startApp` in `playwright.config.ts`.
+- Next.js runs one `next dev` per build folder. Add `distDir: process.env.NEXT_DIST_DIR || '.next'` to its config, and `test:e2e` builds into `.next/e2e` next to the running `npm run dev`. Next.js then adds the types of that folder to `tsconfig.json`.
+- Without Testcontainers, `test:e2e` stays `playwright test`, against the app and the database you develop with.
+- When `playwright.config.ts` or `specs/integration/global-setup.ts` was rewritten by hand, nothing is changed and the CLI says what to do.
 
 ### Specs of REST endpoints
 
@@ -1388,29 +1433,30 @@ The config uses `resolve.tsconfigPaths` (Vite 8+) and V8 coverage of `<rootFolde
 | Item           | Value                                                                                                                   |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Files          | `playwright.config.ts` in the project root; `specs/e2e/home/home.e2e.spec.ts` and `specs/e2e/home/README.MD` if missing |
-| Scripts        | `test:e2e`: `playwright test`                                                                                           |
+| Scripts        | `test:e2e`: `playwright test`; with Testcontainers `test:e2e` and `test:e2e:dev` of [end-to-end specs](#end-to-end-specs) |
 | `.gitignore`   | `/test-results/`, `/playwright-report/`, `/blob-report/`, `/playwright/.cache/`, `/playwright/.auth/`                   |
 | Install        | `npm install --save-dev @playwright/test` when missing; `npx playwright install --with-deps`                           |
 
-The config sets `testDir: './specs/e2e'`, an HTML reporter, traces on retry, screenshots and videos on failure, and projects for Chromium, Firefox, WebKit, Mobile Chrome and Mobile Safari. The web server runs `npm run dev` at `http://localhost:3000` and is reused outside CI.
+The config sets `testDir: './specs/e2e'`, an HTML reporter, traces on retry, screenshots and videos on failure, and projects for Chromium, Firefox, WebKit, Mobile Chrome and Mobile Safari. The web server runs `npm run dev` at `http://localhost:3000` and is reused outside CI. With `E2E_PORT` set, as `specs/e2e/run.ts` does, the app gets that port and a running one is not reused.
 
 ### Integration tests (Testcontainers, PostgreSQL)
 
 | Item           | Value                                                                                                                       |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Files          | Under `specs/integration/`: `vitest.config.ts`, `global-setup.ts`, `setup-env.ts`; `database/database.spec.ts` if missing   |
+| Files          | Under `specs/integration/`: `vitest.config.ts`, `global-setup.ts`, `setup-env.ts`; `database/database.spec.ts` if missing. `specs/database.ts`. With Playwright, [`specs/e2e/run.ts`](#end-to-end-specs) |
 | Changed files  | `vitest.config.ts`: `specs/integration/**` is added to the `test.exclude` array that spreads `configDefaults.exclude`, keeping its layout |
 | Scripts        | `test:integration`: `vitest run --config specs/integration/vitest.config.ts --reporter=dot --silent=passed-only`; [`test:full`](#tests) when `test` exists, unless it is the stub of `npm init` or runs Vitest in watch mode |
 | Install        | `--save-dev vitest testcontainers dotenv`, each when missing                                                               |
-| Notes          | The database image and variable and where to change them; with neither a Prisma nor a Drizzle config, a reminder to apply migrations in `global-setup.ts`; when `specs/integration/**` can't be added to `test.exclude` of `vitest.config.ts`, a reminder to add it; the shared database; Docker must be running |
+| Notes          | The database image and variable and where to change them; with neither a Prisma nor a Drizzle config, a reminder to apply migrations in `specs/database.ts`; when `specs/integration/**` can't be added to `test.exclude` of `vitest.config.ts`, a reminder to add it; the shared database; Docker must be running |
 
 | File               | Content                                                                                                     |
 | ------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `vitest.config.ts` | Runs `<rootFolder>/bounded-contexts/**/*.spec.ts`, `<rootFolder>/shared-kernel/**/*.spec.ts` and `specs/integration/**/*.spec.ts`, except specs of the domain model (`*.aggregate-root`, `*.entity`, `*.value-object`, `*-domain-service`) and of REST endpoints (`**/presentation/rest/**`), with `NODE_ENV=development`, so `envBranchedWire` picks development implementations. Paths are relative to the project root. When `@domain-first/handlers-next` is declared, it is inlined |
-| `global-setup.ts`  | Starts `postgres:15` with `testcontainers` once per run, waits for `pg_isready` over TCP, passes the connection string to specs as `databaseUrl` and stops the container afterwards. When `<rootFolder>/shared-kernel/infrastructure/prisma/prisma.config.ts` exists, applies migrations with `prisma db migrate` against the container, without `--advance-ref`, so the `db` ref of the development database stays as is. When `<rootFolder>/shared-kernel/infrastructure/drizzle/drizzle.config.ts` exists, applies migrations with `drizzle-kit migrate`, after Prisma ones when both are set up |
+| `global-setup.ts`  | Runs `startDatabase()` of `specs/database.ts` once per run and passes the connection string to specs as `databaseUrl` |
+| `specs/database.ts` | Starts `postgres:15` with `testcontainers`, waits for `pg_isready` over TCP, returns the connection string and `stop()`. A `global-setup.ts` of 11.3 and earlier becomes this file with its image and migrations. When `<rootFolder>/shared-kernel/infrastructure/prisma/prisma.config.ts` exists, applies migrations with `prisma db migrate` against the container, without `--advance-ref`, so the `db` ref of the development database stays as is. When `<rootFolder>/shared-kernel/infrastructure/drizzle/drizzle.config.ts` exists, applies migrations with `drizzle-kit migrate`, after Prisma ones when both are set up |
 | `setup-env.ts`     | Runs before each spec: loads `.env`, fails unless `NODE_ENV` is `development`, and sets `DATABASE_URL` to the container. With custom [branches](#envbranchedwire), the CLI notes that `currentBranch` must return the branch for integration specs and `setup-env.ts` may need adjusting |
 
-Specs get the container's address in `DATABASE_URL`, so the Prisma and Drizzle infrastructure services connect to it. Change the image, credentials and connection string in `global-setup.ts`, and the variable name in `setup-env.ts`. All specs of a run share one database: give each test its own data. See [Tests](#tests).
+Specs get the container's address in `DATABASE_URL`, so the Prisma and Drizzle infrastructure services connect to it. Change the image, credentials and connection string in `specs/database.ts`, and the variable name in `setup-env.ts`. All specs of a run share one database: give each test its own data. See [Tests](#tests).
 
 ### OpenAPI
 
@@ -1608,6 +1654,7 @@ Runtime routes and types don't change; only files move.
 | Step | Kind | Change |
 | --- | --- | --- |
 | Add the `test:full` script | optional | `package.json` gets [`test:full`](#tests) when it has `test` and `test:integration` and the name is free. Other scripts stay |
+| Run end-to-end specs against PostgreSQL in a container | optional | With Playwright and Testcontainers of 11.3 and earlier, `test:e2e` being `playwright test`: `specs/database.ts` is taken from `specs/integration/global-setup.ts` with its image and migrations, `playwright.config.ts` reads `E2E_PORT`, `specs/e2e/run.ts`, `test:e2e` and `test:e2e:dev` are added ([End-to-end specs](#end-to-end-specs)). Not offered when the parts to change were rewritten by hand |
 
 **Steps from 8.11 and 8.12 (Svelte)**
 

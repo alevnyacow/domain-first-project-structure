@@ -1,3 +1,4 @@
+export * from './add-e2e-test';
 export * from './add-fixture-to-test';
 export * from './add-integration';
 export * from './add-test-fixture';

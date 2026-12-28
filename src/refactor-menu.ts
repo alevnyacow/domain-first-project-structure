@@ -1,16 +1,20 @@
 import { select } from '@inquirer/prompts';
 import type { Folder } from './file-system';
 import { frontendOperations, frontendRefactorMenu } from './frontend-modules';
+import { e2eIsConfigured } from './integrations/e2e-database';
 import { frameworkTitles } from './page-router';
+import { ProjectRoot } from './project-root';
 import type { FrontendFramework } from './react-module-move';
 import { findFixtures } from './test-fixtures';
 import {
+    addE2eTestUseCase,
     addFixtureToTestUseCase,
     addTestFixtureUseCase,
     addTestsUseCase,
     deleteBackendUnitUseCase,
     moveBackendUnitUseCase,
     noFixturesMessage,
+    noPlaywrightMessage,
     noTestingLibraryMessage,
     wireDependency
 } from './use-cases';
@@ -86,28 +90,42 @@ export const refactorMenu = async ({
 
     const tests = async () => {
         const noLibrary = !testingLibrary && `(${noTestingLibraryMessage})`;
+        const fixtureActions = [
+            {
+                name: 'New fixture',
+                value: async () => {
+                    checkBackend();
+                    await addTestFixtureUseCase();
+                }
+            },
+            {
+                name: 'Add fixture to test',
+                value: () => inBackend(addFixtureToTestUseCase),
+                disabled:
+                    noLibrary ||
+                    (!findFixtures().length && `(${noFixturesMessage})`)
+            }
+        ];
         const action = await select({
             message: 'Tests:',
             choices: [
+                ...(hasBackend
+                    ? [
+                          {
+                              name: 'New test',
+                              value: () => inBackend(addTestsUseCase),
+                              disabled: noLibrary
+                          }
+                      ]
+                    : []),
                 {
-                    name: 'New test',
-                    value: () => inBackend(addTestsUseCase),
-                    disabled: noLibrary
-                },
-                {
-                    name: 'New fixture',
-                    value: async () => {
-                        checkBackend();
-                        await addTestFixtureUseCase();
-                    }
-                },
-                {
-                    name: 'Add fixture to test',
-                    value: () => inBackend(addFixtureToTestUseCase),
+                    name: 'New e2e test',
+                    value: addE2eTestUseCase,
                     disabled:
-                        noLibrary ||
-                        (!findFixtures().length && `(${noFixturesMessage})`)
-                }
+                        !e2eIsConfigured(new ProjectRoot().path) &&
+                        `(${noPlaywrightMessage})`
+                },
+                ...(hasBackend ? fixtureActions : [])
             ]
         });
         await action();
@@ -132,7 +150,7 @@ export const refactorMenu = async ({
                       }
                   ]
                 : []),
-            ...(hasBackend ? [{ name: 'Tests', value: tests }] : [])
+            { name: 'Tests', value: tests }
         ]
     });
     await action();
