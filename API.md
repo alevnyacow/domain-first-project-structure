@@ -145,10 +145,11 @@ Each context also lists `tests`: every module a [spec](#tests) can be added to, 
 
 ### Operations and options
 
-The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `add-test`, `move`, `delete`, each with a `context`, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
+The installed schema is authoritative and rejects unknown fields. `df-scaffold` operations are `bounded-context`, `aggregate`, `entity`, `value-object`, `error`, `error-namespace`, `domain-service`, `application-service`, `infrastructure-service`, `presentation-service`, `use-case`, `command`, `query`, `port`, `implementation`, `endpoint`. `df-refactor` operations are `wire-dependency`, `add-test`, `move`, `delete`, each with a `context`, and `add-test-fixture` without one, plus the frontend moves and deletions below. `df-react` operations are `page`, `widget`, `ui-kit-component`, `shared-hook` (`df-svelte`: `shared-model`); moving and deleting them is `df-refactor`'s (`move-page`, `delete-widget`, …). Integrations use `operation: "add"` and an `integrations` list.
 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths; page names (and `module` of `move-page` / `delete-page`) also allow `:param` segments, path parameters of letters and digits (`orders/:orderId`). Shared Kernel restrictions match the menus.
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
+- `add-test-fixture` takes a `name` and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
 - `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
 - `dependencies` maps each implementation/class name to qualified dependency IDs. Omitted entries keep checked suggestions; an explicit `[]` disables suggestions. Every supplied group must apply to the operation, otherwise nothing is written.
@@ -863,12 +864,12 @@ REST endpoints are never offered as dependencies.
 
 | Owner | Shown when | Operations |
 | --- | --- | --- |
-| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Add test`](#add-test), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
+| `Bounded Context: <name>`, `Shared Kernel` | `backend` is configured | `Wire dependency` (with `wire`), [`Add test`](#add-test), [`Add test fixture`](#add-test-fixture), [`Move or rename`](#move-or-rename), [`Delete`](#delete) |
 | `React` or `Svelte` | `frontend.react` or `frontend.svelte` is configured | [`Move or rename …`](#move-or-rename-page--widget), [`Delete …`](#delete-page--widget) of pages, widgets, UI-kit components and shared hooks (Svelte: shared models) |
 
 It needs the backend or the frontend configured; with neither it prints `Neither backend nor frontend is configured: run df-init --section backend or df-init --section frontend.` and exits with 1.
 
-In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `add-test`, `move` and `delete`, each with a `context`; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
+In [JSON mode](#non-interactive-json-mode) the backend operations are `wire-dependency`, `add-test`, `move` and `delete`, each with a `context`, and `add-test-fixture` without one; they need `backend`. The frontend ones are those of the configured frontend, without `context`: `move-page`, `move-widget`, `move-ui-kit-component`, `move-shared-hook`, `delete-page`, `delete-widget`, `delete-ui-kit-component`, `delete-shared-hook` (Svelte: `move-shared-model`, `delete-shared-model`); they need that frontend section. Without a frontend section the schema lists the React ones.
 
 ### Wire dependency
 
@@ -893,6 +894,42 @@ Each gets one spec next to it, described in [Tests](#tests). An existing spec is
 - a contract is in-memory in `development` too, so its spec never reaches the database;
 - `test:integration` is missing, or doesn't run specs next to modules yet;
 - the spec of an endpoint needs `@domain-first/handlers-next` in `test.server.deps.inline` of `vitest.config.ts`, which the [Vitest](#vitest) integration writes.
+
+### Add test fixture
+
+The in-memory DB doesn't check foreign keys. A spec that saves reminders of a user who doesn't exist passes with `npm test` and rightly fails with `npm run test:integration`. Such related data comes from a fixture: a function that creates it, shared by specs of any context.
+
+`Add test fixture` creates it, whatever context the menu was opened in. **Prompts**: `Name:` (kebab-case), then with `wire` `Repositories, commands and queries to use:`, a checkbox over all contexts, the selected one first, skipped when there are none.
+
+**Output**: `specs/fixtures/<name>.ts` with `create<Name>`. An existing fixture is never replaced.
+
+```ts
+// specs/fixtures/user.ts
+import { wireUserRepository } from '../../src/bounded-contexts/identity/wiring/repositories/wire-user-repository'
+
+/** Creates new data on every call, with unique ids: tests share one database. */
+export const createUser = async () => {
+    const userRepository = wireUserRepository()
+
+    // Create the data here and return what specs need, e.g. its ids
+    return {}
+}
+```
+
+Filled in, it is called before each test:
+
+```ts
+let userId: string
+
+beforeEach(async () => {
+    ({ userId } = await createUser())
+})
+```
+
+- Every call creates another user, so "two reminders of the user" stays true whatever other specs save.
+- The ordinary factories pick the implementation, so one fixture works in both environments.
+- Chosen modules of the same name get their context in the name: `identityRemindersQuery`, `planningRemindersQuery`.
+- Imports and names follow [`Move or rename`](#move-or-rename). A module a fixture uses can't be deleted.
 
 ### Move or rename
 
@@ -1038,6 +1075,8 @@ Writing them:
 - All specs of an integration run share one database. Give each test its own data with unique ids and check that data, not the number of rows in a table.
 - Check transactions, locks and database constraints under the same `describe.runIf`: the in-memory DB doesn't have them.
 - With custom [branches](#envbranchedwire), `currentBranch` decides what both runs use.
+
+Related data a spec needs, such as the user a reminder belongs to, comes from a [fixture](#add-test-fixture).
 
 ### Specs of REST endpoints
 

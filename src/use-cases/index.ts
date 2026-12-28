@@ -1,4 +1,5 @@
 export * from './add-integration';
+export * from './add-test-fixture';
 export * from './add-tests';
 export * from './delete-backend-unit';
 export * from './delete-react-module';

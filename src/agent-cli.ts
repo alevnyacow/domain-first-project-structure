@@ -6,6 +6,7 @@ import { moduleId, unitId } from './agent-identifiers';
 import {
     type AgentCommand,
     backendRefactorOperationNames,
+    contextlessOperations,
     requestSchemaFor
 } from './agent-requests';
 import { findBackendUnits } from './backend-module-move';
@@ -55,6 +56,7 @@ import { savePendingChanges } from './save-pending-changes';
 import { systemImplementationChoices } from './system-implementations';
 import {
     addIntegration,
+    addTestFixtureUseCase,
     addTestsUseCase,
     deleteBackendUnitUseCase,
     helperImplementationTypes,
@@ -630,7 +632,7 @@ export const executeAgentRequest = async (
         const root = requireProject();
         const owner =
             isBackendRequest(command, request) &&
-            request.operation !== 'bounded-context'
+            !contextlessOperations.includes(request.operation)
                 ? ownerFor(request.context!)
                 : undefined;
         const { answers, defaults } = answersFor(command, request, owner);
@@ -640,7 +642,9 @@ export const executeAgentRequest = async (
                 if (request.operation === 'bounded-context')
                     await scaffoldNewBoundedContextUseCase();
                 else await executeScaffold(request, owner!);
-            } else if (owner) await executeRefactor(request, owner);
+            } else if (request.operation === 'add-test-fixture')
+                await addTestFixtureUseCase();
+            else if (owner) await executeRefactor(request, owner);
             else if (frontendOf(command, request))
                 await executeFrontend(
                     request,

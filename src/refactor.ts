@@ -13,6 +13,7 @@ import { ProjectRoot } from './project-root';
 import type { FrontendFramework } from './react-module-move';
 import { savePendingChanges } from './save-pending-changes';
 import {
+    addTestFixtureUseCase,
     addTestsUseCase,
     deleteBackendUnitUseCase,
     moveBackendUnitUseCase,
@@ -121,6 +122,7 @@ const main = async () => {
                     ? false
                     : `(${noTestingLibraryMessage})`
             },
+            'Add test fixture',
             'Move or rename',
             'Delete'
         ].filter((x) => !!x)
@@ -133,6 +135,10 @@ const main = async () => {
         }
         case 'Add test': {
             await addTestsUseCase(owner.folder);
+            return;
+        }
+        case 'Add test fixture': {
+            await addTestFixtureUseCase(owner.folder);
             return;
         }
         case 'Move or rename': {

@@ -31,6 +31,7 @@ test('returns only open orders of the customer', async () => {
 ```
 
 - Arrange data through repositories and commands, not through the in-memory DB or SQL: those exist in one environment only.
+- Related rows the database requires (a reminder needs its user): a [fixture](test-fixture.md), called in `beforeEach`. The in-memory DB passes without them, the real one doesn't.
 - The database is shared by all specs: unique ids, and checks of this test's own data only.
 - Expectations come from the requirements, not from what the implementation returns.
 - Transactions, locks and database constraints: a separate `describe.runIf(process.env.NODE_ENV !== 'test')`.

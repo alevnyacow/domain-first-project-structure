@@ -103,5 +103,6 @@ Pages, widgets, UI-kit components, shared hooks and stories, and how they reach 
 - Expectations come from the requirements, not from the implementation: never copy into a spec what the code happens to return. A failing spec is a reason to check the code first.
 - Use the ordinary `wireX()`, never the factory of one implementation, so the spec works in both environments.
 - Both runs share data between tests: each test creates its own with unique ids and checks only that. No "exactly 2 rows in the table".
+- Related data that isn't the subject of the spec (foreign keys) comes from `specs/fixtures/` (`df-ps-scaffold/references/units/test-fixture.md`): `createUser()` creates a new user on every call.
 - `describe.runIf(process.env.NODE_ENV !== 'test')` only for what the test environment doesn't have: infrastructure services, modules without a test implementation, transactions, locks and database constraints.
 - Never delete existing specs, those in `specs/integration/` included.

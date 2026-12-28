@@ -33,12 +33,13 @@ All operations support `dryRun` and `overwrite`. Except `bounded-context`, they 
 
 ## Backend changes: df-refactor
 
-`npx df-refactor --describe` / `--request` change existing modules. The inventory and IDs are the same as for `df-scaffold`; `context` is required, and `dryRun` and `overwrite` are supported.
+`npx df-refactor --describe` / `--request` change existing modules. The inventory and IDs are the same as for `df-scaffold`; `context` is required except for `add-test-fixture`, and `dryRun` and `overwrite` are supported.
 
 | Operation | Required fields beyond operation/context | Optional fields and conditions |
 | --- | --- | --- |
 | `wire-dependency` | `module`, `dependencies` | `module` is a wiring target ID, not a contract/unit ID. Adds only eligible dependencies not already wired to that implementation. |
 | `add-test` | `modules` | Nonempty list of `tests[].id` from the context's inventory with `exists: false`. Creates one spec per module; `developmentOnly` ones are skipped in the test environment, `unavailable` endpoints are refused with `TARGET_NOT_AVAILABLE`. `TESTING_LIBRARY_NOT_CONFIGURED`: suggest `df-integration` to the user. See [the unit](units/add-test.md). |
+| `add-test-fixture` | `name`; no `context` | Creates `specs/fixtures/<name>.ts` with `create<Name>`. `modules`: IDs of `modules[]` of any context whose kind is `repositories`, `commands` or `queries`; omitted means none. An existing fixture is never replaced, `overwrite` included. |
 | `move` | `module` | `module` is a unit ID. Optional `name`, `targetContext`, `aggregate`; omitted name/context keep the existing ones. A same-owner entity/value-object keeps its aggregate by default. The target aggregate must exist; the target context must be a discovered, allowed destination for that unit kind. Illegal cross-context imports reject the move. An endpoint ID takes `controller` (`(root)` for the context root), `method` and `path` (`""` for none) instead; omitted ones stay. |
 | `delete` | `module` | `module` is a unit or endpoint ID. Deletes every file of the unit and its generated references (aggregate barrel re-export, in-memory DB section, `restHandlers` barrels). Refused with `DELETE_NOT_ALLOWED` and `details.usedBy` while other files import it; nothing changes. |
 

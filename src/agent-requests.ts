@@ -58,6 +58,9 @@ const operation = <T extends string, S extends z.ZodRawShape>(
     shape: S
 ) => z.strictObject({ operation: z.literal(value), ...shape });
 
+/** Backend operations without a `context`. */
+export const contextlessOperations = ['bounded-context', 'add-test-fixture'];
+
 export const scaffoldRequestSchema = z.discriminatedUnion('operation', [
     operation('bounded-context', {
         ...common,
@@ -146,6 +149,18 @@ const backendRefactorOperations = [
             .min(1)
             .describe(
                 'Exact IDs from tests[] of --describe whose spec does not exist yet.'
+            )
+    }),
+    operation('add-test-fixture', {
+        ...common,
+        name: name.describe(
+            'Kebab-case: user-with-orders gives createUserWithOrders in specs/fixtures/user-with-orders.ts.'
+        ),
+        modules: z
+            .array(id)
+            .optional()
+            .describe(
+                'Exact IDs from modules[] of any context whose kind is repositories, commands or queries. Omitted: none.'
             )
     }),
     operation('delete', {
