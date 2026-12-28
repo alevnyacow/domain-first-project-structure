@@ -14,6 +14,7 @@ import {
     report
 } from '../interaction';
 import { takenNames } from '../module-specs';
+import { NestedName } from '../nested-name';
 import { ProjectRoot } from '../project-root';
 import { type Fixture, findFixtures, fixtureVariable } from '../test-fixtures';
 import { UnknownFormatNaming } from '../unknown-format-naming';
@@ -65,16 +66,29 @@ export const addE2eTestUseCase = async () => {
         report(noPlaywrightMessage);
         return;
     }
-    const specPath = (name: string) =>
-        path.join(root, e2eFolder, name, `${name}.e2e.spec.ts`);
+    /** As for widgets: the last segment names the folder, the path the file. */
+    const placeOf = (name: string) => {
+        const { folders, folderName, fileName } = new NestedName(name);
+        return {
+            segments: [...folders, folderName],
+            specName: `${fileName}.e2e.spec.ts`
+        };
+    };
+    const specPath = (name: string) => {
+        const { segments, specName } = placeOf(name);
+        return path.join(root, e2eFolder, ...segments, specName);
+    };
     const name = await input({
         key: 'name',
-        message: 'Name (e.g. checkout): ',
+        message: 'Name (folders split by "/"): ',
         validate: (value) => {
-            if (!kebabName.test(value))
-                return 'Use lowercase kebab-case, e.g. checkout or sign-up.';
+            const error = NestedName.validate(value);
+            if (error !== true) return error;
+            const { segments, specName } = placeOf(value);
+            if (!segments.every((segment) => kebabName.test(segment)))
+                return 'Use lowercase kebab-case, e.g. sign-up or checkout/pay-by-card.';
             return new File(specPath(value)).exists
-                ? `${e2eFolder}/${value}/${value}.e2e.spec.ts already exists.`
+                ? `${[e2eFolder, ...segments, specName].join('/')} already exists.`
                 : true;
         }
     });
@@ -90,12 +104,15 @@ export const addE2eTestUseCase = async () => {
           })
         : [];
 
-    const title = new UnknownFormatNaming(name).withSpaces;
-    const folder = new Folder(root).subitem([...e2eFolder.split('/'), name]);
-    folder.createFile(
-        `${name}.e2e.spec.ts`,
-        renderE2eTest(title, specPath(name), chosen)
-    );
+    const { segments, specName } = placeOf(name);
+    const title = segments
+        .map((segment) => new UnknownFormatNaming(segment).withSpaces)
+        .join(' / ');
+    const folder = new Folder(root).subitem([
+        ...e2eFolder.split('/'),
+        ...segments
+    ]);
+    folder.createFile(specName, renderE2eTest(title, specPath(name), chosen));
     const readme = path.join(folder.path, 'README.MD');
     if (!new File(readme).exists)
         folder.createFile('README.MD', renderReadme(title));

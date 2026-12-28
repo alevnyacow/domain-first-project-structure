@@ -286,6 +286,37 @@ test.describe('sign up', () => {
     );
 });
 
+test('an e2e test can be nested in folders, as widgets are', async () => {
+    write('playwright.config.ts', playwrightConfig);
+    write(
+        'specs/fixtures/user.ts',
+        'export const createUser = async () => ({})'
+    );
+    await newTest({ name: 'checkout' });
+    const { files } = await newTest({
+        name: 'checkout/pay-by-card',
+        fixtures: ['createUser']
+    });
+    const spec =
+        'specs/e2e/checkout/pay-by-card/checkout-pay-by-card.e2e.spec.ts';
+    expect(files.created.sort()).toEqual([
+        'specs/e2e/checkout/pay-by-card/README.MD',
+        spec
+    ]);
+    expect(read(spec)).toContain("from '../../../fixtures/user'");
+    expect(read(spec)).toContain("test.describe('checkout / pay by card'");
+    expect(read('specs/e2e/checkout/pay-by-card/README.MD')).toContain(
+        '# Checkout / pay by card e2e cases'
+    );
+    await expect(newTest({ name: 'checkout/pay-by-card' })).rejects.toThrow(
+        `${spec} already exists`
+    );
+    for (const name of ['../outside', 'checkout/Pay', 'orders/:id'])
+        await expect(newTest({ name })).rejects.toMatchObject({
+            code: 'INVALID_REQUEST'
+        });
+});
+
 test('an e2e test needs Playwright, but no backend', async () => {
     write(
         'domain-first.project-structure.config.json',

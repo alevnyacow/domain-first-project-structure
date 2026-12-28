@@ -217,8 +217,8 @@ const backendRefactorOperations = [
 export const e2eTestOperation = 'add-e2e-test';
 const e2eRefactorOperation = operation(e2eTestOperation, {
     ...common,
-    name: name.describe(
-        'Kebab-case: checkout gives specs/e2e/checkout/checkout.e2e.spec.ts.'
+    name: nestedName.describe(
+        'Folders split by "/": checkout/pay gives specs/e2e/checkout/pay/checkout-pay.e2e.spec.ts.'
     ),
     fixtures: z
         .array(id)

@@ -156,7 +156,7 @@ The installed schema is authoritative and rejects unknown fields. `df-scaffold` 
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
 - `add-test-fixture` takes a `name` (a leading `create-` is dropped) and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
 - `test-coverage` takes a `context` and a `module`, the `id` of an entry of `tests` with `exists: true`, runs its spec and returns `coverage`: `files[]` with `run`, `coverage` (`lines`, `branches`, `functions` as `covered` and `total`, `uncoveredLines`, `partialBranchLines`) or `reason`, and `failedTests`. It writes nothing and takes no `dryRun` or `overwrite`. Without Vitest or `@vitest/coverage-v8` it returns `COVERAGE_NOT_CONFIGURED`.
-- `add-e2e-test` takes a `name` and optional `fixtures`, a list of `project.fixtures[].id`. Without Playwright it returns `E2E_NOT_CONFIGURED`.
+- `add-e2e-test` takes a `name`, nested by `/` if needed, and optional `fixtures`, a list of `project.fixtures[].id`. Without Playwright it returns `E2E_NOT_CONFIGURED`.
 - `add-fixture-to-test` takes `module`, a `tests[].id` whose spec exists, and `fixtures`, a nonempty list of `project.fixtures[].id` (`createUser`).
 - `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
 - Aggregates use `withRepository: true` plus an implementation when a repository is wanted; absent means no repository. Entities/value objects may specify `aggregate`; errors may specify an existing `namespace`.
@@ -414,7 +414,7 @@ Names are entered in lowercase kebab-case: `place-order`, `payment-gateway`.
 
 Repeated hyphens are ignored in class and variable names. Names are not validated, except where stated: a name with uppercase letters or spaces ends up in paths as is.
 
-**Nested names** (bounded contexts, pages, widgets and their moves) may contain folders split by `/` or `\`:
+**Nested names** (bounded contexts, pages, widgets and their moves, end-to-end tests) may contain folders split by `/` or `\`:
 
 | Form        | Rule                                             | `admin/panel/users` |
 | ----------- | ------------------------------------------------ | ------------------- |
@@ -915,9 +915,9 @@ Each gets one spec next to it, described in [Tests](#tests). An existing spec is
 
 `Tests` → `New e2e test` creates an end-to-end spec for [Playwright](#playwright). It needs `playwright.config.*` and neither the backend nor the frontend section.
 
-**Prompts**: `Name (e.g. checkout):` (kebab-case), then `Fixtures:`, a checkbox of the `create…` functions of `specs/fixtures/`, skipped when there are none.
+**Prompts**: `Name (folders split by "/"):` (a [nested name](#naming) in kebab-case), then `Fixtures:`, a checkbox of the `create…` functions of `specs/fixtures/`, skipped when there are none.
 
-**Output**: `specs/e2e/<name>/<name>.e2e.spec.ts`, and `README.MD` for its user stories if missing. An existing spec is never replaced.
+**Output**: `specs/e2e/<name>/<name>.e2e.spec.ts`, and `README.MD` for its user stories if missing. As for widgets, folders go before the name and the file carries the whole path: `checkout/pay-by-card` gives `specs/e2e/checkout/pay-by-card/checkout-pay-by-card.e2e.spec.ts`. An existing spec is never replaced.
 
 ```ts
 import { expect, test } from '@playwright/test'

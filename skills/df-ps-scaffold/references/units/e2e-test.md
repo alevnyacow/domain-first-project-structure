@@ -8,7 +8,7 @@ When: a main user scenario through the whole app, in the browser. Few of them: r
 
 JSON: `npx df-refactor --request` with `{ "operation": "add-e2e-test", "name": "checkout", "fixtures": ["createUser"] }`, without `context`. IDs: `project.fixtures[]`.
 
-`specs/e2e/checkout/checkout.e2e.spec.ts`, which opens `/`, and `README.MD` for the user stories. An existing spec is never replaced.
+`specs/e2e/checkout/checkout.e2e.spec.ts`, which opens `/`, and `README.MD` for the user stories. Group scenarios of one area by folders: `checkout/pay-by-card` → `specs/e2e/checkout/pay-by-card/checkout-pay-by-card.e2e.spec.ts`. An existing spec is never replaced.
 
 ## Implement
 
