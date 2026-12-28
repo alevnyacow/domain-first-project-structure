@@ -1,3 +1,10 @@
+## [11.5.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.5.0...v11.5.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* end-to-end tests can be nested in folders ([3801bf2](https://github.com/alevnyacow/domain-first-project-structure/commit/3801bf2996cf0412ba35a102f4fae8d2a70e0eb1))
+
 # [11.5.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.4.0...v11.5.0) (2026-12-28)
 
 
