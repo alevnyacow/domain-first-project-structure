@@ -1,3 +1,10 @@
+## [11.2.1](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.2.0...v11.2.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* Add test fixture is in the first menu of df-refactor and does not double ([e3906de](https://github.com/alevnyacow/domain-first-project-structure/commit/e3906dec00eb97e9a24a2fd0d56a57f730a022d6))
+
 # [11.2.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.1.0...v11.2.0) (2026-12-28)
 
 
