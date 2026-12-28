@@ -304,6 +304,8 @@ Specs are not generated with modules. Run `npx df-refactor`, choose **Tests** �
 
 When a spec needs related data, such as the user a reminder belongs to, add a fixture: `npx df-refactor` → **Tests** → **New fixture**, enter a name and check the repositories, commands and queries of any contexts it uses. You get `createUser` in `specs/fixtures/user.ts` with these modules wired, and fill in the data. **Tests** → **Add fixture to test** calls it before each test of a spec you already have, without touching its code: each test gets its own user, in memory and in PostgreSQL alike.
 
+To see how much of a module its spec covers, choose **Tests** → **Test coverage**. It runs only that spec and shows percentages and uncovered lines of every implementation: the in-memory one and, in a container, the one that works with PostgreSQL.
+
 For a scenario of the whole app, choose **Tests** → **New e2e test**. With Playwright and Testcontainers set up, `npm run test:e2e` starts a new PostgreSQL in a container and a separate app next to your `npm run dev`; fixtures called in the test write to that database. `npm run test:e2e:dev` runs the same specs against the app and the database you develop with.
 
 The spec of an endpoint checks only the translation between HTTP and the handler. The generator with its guards and errors is real, and the logic of the use case, command or query is replaced. You fill three tables, each row is a test:

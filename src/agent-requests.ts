@@ -174,6 +174,13 @@ const backendRefactorOperations = [
             .min(1)
             .describe('Exact IDs from fixtures[] of --describe: createUser.')
     }),
+    // Writes nothing, so it has no overwrite and dryRun
+    operation('test-coverage', {
+        ...owner,
+        module: id.describe(
+            'Exact ID from tests[] of --describe whose spec exists. Runs that spec and returns the coverage of the module in coverage.'
+        )
+    }),
     operation('delete', {
         ...common,
         ...owner,

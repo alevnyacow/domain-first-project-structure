@@ -80,6 +80,7 @@ import {
     scaffoldNewPresentationService,
     scaffoldNewQuery,
     scaffoldNewUseCase,
+    testCoverageUseCase,
     wireDependency
 } from './use-cases';
 import { integrationDescriptions } from './use-cases/add-integration';
@@ -583,6 +584,7 @@ const executeRefactor = async (request: AgentRequest, owner: Folder) => {
         'wire-dependency': () => wireDependency(owner),
         'add-test': () => addTestsUseCase(owner),
         'add-fixture-to-test': () => addFixtureToTestUseCase(owner),
+        'test-coverage': () => testCoverageUseCase(owner),
         move: () => moveBackendUnitUseCase(owner),
         delete: () => deleteBackendUnitUseCase(owner)
     };
@@ -650,6 +652,7 @@ export const executeAgentRequest = async (
         const { answers, defaults } = answersFor(command, request, owner);
         const execution = await runWithAnswers(answers, defaults, async () => {
             let nextSteps: string[] = [];
+            let coverage: unknown;
             if (command === 'df-scaffold') {
                 if (request.operation === 'bounded-context')
                     await scaffoldNewBoundedContextUseCase();
@@ -658,8 +661,10 @@ export const executeAgentRequest = async (
                 await addE2eTestUseCase();
             else if (request.operation === 'add-test-fixture')
                 await addTestFixtureUseCase();
-            else if (owner) await executeRefactor(request, owner);
-            else if (frontendOf(command, request))
+            else if (owner) {
+                const result = await executeRefactor(request, owner);
+                if (request.operation === 'test-coverage') coverage = result;
+            } else if (frontendOf(command, request))
                 await executeFrontend(
                     request,
                     frontendOf(command, request) as FrontendFramework
@@ -689,7 +694,8 @@ export const executeAgentRequest = async (
                 files,
                 directories,
                 overwriteRequired,
-                nextSteps
+                nextSteps,
+                ...(coverage ? { coverage } : {})
             };
         });
         return { ...execution.result, messages: execution.messages };

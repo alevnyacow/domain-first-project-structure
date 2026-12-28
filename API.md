@@ -37,6 +37,7 @@ Technical specification of the command-line interface of `@domain-first/project-
     - [New e2e test](#new-e2e-test)
     - [New fixture](#new-fixture)
     - [Add fixture to test](#add-fixture-to-test)
+    - [Test coverage](#test-coverage)
     - [Move or rename](#move-or-rename)
     - [Delete](#delete)
     - [Move or rename page / widget](#move-or-rename-page--widget)
@@ -154,6 +155,7 @@ The installed schema is authoritative and rejects unknown fields. `df-scaffold` 
 - `name` and `context` use lowercase kebab-case. React page/widget names allow nested paths; page names (and `module` of `move-page` / `delete-page`) also allow `:param` segments, path parameters of letters and digits (`orders/:orderId`). Shared Kernel restrictions match the menus.
 - `implementation` and optional `testImplementation` are `{ "type": "prisma", "save": false }`. The primary type is required for queries, commands, ports and new implementations. `save` defaults to false; true records an ordinary type by category and environment role. System labels are plain `cross-context` / `in-memory`, without the UI prefix. Their existing behavior and boundaries remain in force.
 - `add-test-fixture` takes a `name` (a leading `create-` is dropped) and no `context`. Its optional `modules` are IDs of `modules[]` of any context whose `kind` is `repositories`, `commands` or `queries`.
+- `test-coverage` takes a `context` and a `module`, the `id` of an entry of `tests` with `exists: true`, runs its spec and returns `coverage`: `files[]` with `run`, `coverage` (`lines`, `branches`, `functions` as `covered` and `total`, `uncoveredLines`, `partialBranchLines`) or `reason`, and `failedTests`. It writes nothing and takes no `dryRun` or `overwrite`. Without Vitest or `@vitest/coverage-v8` it returns `COVERAGE_NOT_CONFIGURED`.
 - `add-e2e-test` takes a `name` and optional `fixtures`, a list of `project.fixtures[].id`. Without Playwright it returns `E2E_NOT_CONFIGURED`.
 - `add-fixture-to-test` takes `module`, a `tests[].id` whose spec exists, and `fixtures`, a nonempty list of `project.fixtures[].id` (`createUser`).
 - `add-test` takes `modules`, a nonempty list of `tests[].id` whose spec doesn't exist yet. Without `backend.testingLibrary` it returns `TESTING_LIBRARY_NOT_CONFIGURED`, for an `unavailable` endpoint `TARGET_NOT_AVAILABLE`.
@@ -877,6 +879,7 @@ REST endpoints are never offered as dependencies.
 | `Tests` → [`New e2e test`](#new-e2e-test) | Always, disabled without Playwright | Not asked |
 | `Tests` → [`New fixture`](#new-fixture) | `backend` | Not asked: a fixture belongs to no context |
 | `Tests` → [`Add fixture to test`](#add-fixture-to-test) | `backend` | A bounded context or the Shared Kernel |
+| `Tests` → [`Test coverage`](#test-coverage) | `backend`, disabled without Vitest and `@vitest/coverage-v8` | A bounded context or the Shared Kernel |
 
 `Where:` lists only the places the action works in and is skipped when there is one.
 
@@ -990,6 +993,29 @@ beforeEach(async () => {
 - The type follows the fixture: whatever it returns is in `user`.
 - When `user` or `createUser` is taken in the spec, `createdUser` and `createUserFixture` are used.
 - Parameters of a fixture are left to you; the CLI says which one takes them.
+
+### Test coverage
+
+`Tests` → `Test coverage` shows how much of one module its own spec covers. It asks for a module that has a spec, runs only that spec and writes nothing.
+
+```
+Coverage: reminder repository
+
+PgReminderRepository  src/bounded-contexts/planning/infrastructure/repositories/pg/pg-reminder-repository.ts
+  lines 80%, branches 50%, functions 100% (integration run)
+  Not covered:
+    14 |         throw new ReminderNotFound()
+
+InMemoryReminderRepository  src/bounded-contexts/planning/infrastructure/repositories/in-memory/in-memory-reminder-repository.ts
+  lines 100%, branches –, functions 100% (unit run)
+```
+
+- For a repository, command, query or port it measures every implementation; for other modules, the class itself. Errors, neighbors and anything else the spec happens to run are left out.
+- Each implementation is measured where its wire selects it: the one of the `test` environment as in `npm test`, the one of `development` as in `npm run test:integration`, in a PostgreSQL container. A run that no implementation needs is skipped.
+- An implementation that can't be measured is listed with the reason: no Testcontainers, Docker not running, or a wire that uses it only in production.
+- `Only some outcomes covered` lists conditions with an outcome no test reaches. `–` means there is nothing to count.
+
+[`test:coverage`](#vitest) still reports the whole project.
 
 ### Move or rename
 

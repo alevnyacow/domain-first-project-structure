@@ -11,11 +11,13 @@ import {
     addFixtureToTestUseCase,
     addTestFixtureUseCase,
     addTestsUseCase,
+    coverageUnavailable,
     deleteBackendUnitUseCase,
     moveBackendUnitUseCase,
     noFixturesMessage,
     noPlaywrightMessage,
     noTestingLibraryMessage,
+    testCoverageUseCase,
     wireDependency
 } from './use-cases';
 
@@ -90,7 +92,8 @@ export const refactorMenu = async ({
 
     const tests = async () => {
         const noLibrary = !testingLibrary && `(${noTestingLibraryMessage})`;
-        const fixtureActions = [
+        const noCoverage = hasBackend && coverageUnavailable(testingLibrary);
+        const existingTestActions = [
             {
                 name: 'New fixture',
                 value: async () => {
@@ -104,6 +107,11 @@ export const refactorMenu = async ({
                 disabled:
                     noLibrary ||
                     (!findFixtures().length && `(${noFixturesMessage})`)
+            },
+            {
+                name: 'Test coverage',
+                value: () => inBackend(testCoverageUseCase),
+                disabled: noCoverage && `(${noCoverage})`
             }
         ];
         const action = await select({
@@ -125,7 +133,7 @@ export const refactorMenu = async ({
                         !e2eIsConfigured(new ProjectRoot().path) &&
                         `(${noPlaywrightMessage})`
                 },
-                ...(hasBackend ? fixtureActions : [])
+                ...(hasBackend ? existingTestActions : [])
             ]
         });
         await action();

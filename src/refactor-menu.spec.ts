@@ -18,6 +18,8 @@ rstest.mock('./use-cases', () => ({
     moveBackendUnitUseCase: rstest.fn(),
     moveReactModuleUseCase: rstest.fn(),
     wireDependency: rstest.fn(),
+    testCoverageUseCase: rstest.fn(),
+    coverageUnavailable: () => undefined,
     noFixturesMessage: 'no fixtures',
     noPlaywrightMessage: 'no playwright',
     noTestingLibraryMessage: 'no library'
@@ -130,7 +132,8 @@ test('a fixture asks for no place; without one there is nothing to add', async (
         'New test',
         'New e2e test (no playwright)',
         'New fixture',
-        'Add fixture to test (no fixtures)'
+        'Add fixture to test (no fixtures)',
+        'Test coverage'
     ]);
     expect(useCases.addTestFixtureUseCase).toHaveBeenCalled();
     expect(checkBackend).toHaveBeenCalled();
@@ -152,7 +155,8 @@ test('without a testing library only fixtures can be added', async () => {
         'New test (no library)',
         'New e2e test (no playwright)',
         'New fixture',
-        'Add fixture to test (no library)'
+        'Add fixture to test (no library)',
+        'Test coverage'
     ]);
 });
 

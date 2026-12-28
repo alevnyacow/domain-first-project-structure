@@ -28,4 +28,5 @@ export * from './scaffold-react-shared-hook';
 export * from './scaffold-react-ui-kit-component';
 export * from './scaffold-react-widget';
 export * from './scaffold-svelte-modules';
+export * from './test-coverage';
 export * from './wire-dependency';

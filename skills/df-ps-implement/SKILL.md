@@ -104,6 +104,7 @@ Pages, widgets, UI-kit components, shared hooks and stories, and how they reach 
 - Use the ordinary `wireX()`, never the factory of one implementation, so the spec works in both environments.
 - Both runs share data between tests: each test creates its own with unique ids and checks only that. No "exactly 2 rows in the table".
 - Related data that isn't the subject of the spec (foreign keys) comes from `specs/fixtures/` (`df-ps-scaffold/references/units/test-fixture.md`): `createUser()` creates a new user on every call.
+- To find untested logic of a module, run `df-refactor --request` with `test-coverage` and read `uncoveredLines`; cover behavior, not lines for the sake of a percentage.
 - End-to-end specs only for main user scenarios (`df-ps-scaffold/references/units/e2e-test.md`): `npm run test:e2e`, never `test:e2e:dev` on your own, it writes to the user's database.
 - `describe.runIf(process.env.NODE_ENV !== 'test')` only for what the test environment doesn't have: infrastructure services, modules without a test implementation, transactions, locks and database constraints.
 - Never delete existing specs, those in `specs/integration/` included.
