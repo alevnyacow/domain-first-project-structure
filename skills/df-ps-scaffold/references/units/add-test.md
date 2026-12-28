@@ -8,14 +8,14 @@ When: a module has rules or scenarios worth checking, and the approved plan has 
 
 JSON: `npx df-refactor --request` with `{ "operation": "add-test", "context": "sales", "modules": ["query:orders", "aggregate:order", "repository:order", "endpoint:orders/:id/pay/post"] }`. IDs: `tests[]` of the context in `--describe`. An aggregate root and its repository are separate. Endpoints with `unavailable` can't get a spec, for that reason. Helpers have no specs here.
 
-- `<module>.spec.ts` next to the module or contract: `<C>/application/queries/n/n-query.spec.ts`, `<C>/domain/aggregates/n/n-repository.spec.ts`. It checks that `wireX()` builds the module and leaves a `test.todo`.
+- `<module>.spec.ts` next to the module or contract: `<C>/application/queries/n/n-query.spec.ts`, `<C>/domain/aggregates/n/n-repository.spec.ts`. It declares `let x: X`, wires it in `beforeEach` with `wireX()`, checks that it is defined and leaves a `test.todo`.
 - Skipped in the test environment (`describe.runIf`): infrastructure services, contracts without a test implementation, modules wired with such a contract. Prefer adding the missing test implementation first ([implementation](implementation.md)).
 
 The CLI never replaces an existing spec: extend that file.
 
 ## Implement
 
-Replace `test.todo` with the plan's scenarios, one `test` each. The spec runs twice: `npm test` with test implementations, `npm run test:integration` with development ones and a real database. Specs of aggregate roots, entities, value objects, domain services and REST endpoints run only with `npm test`.
+Replace `test.todo` with the plan's scenarios, one `test` each; use the variable from `beforeEach`. The spec runs twice: `npm test` with test implementations, `npm run test:integration` with development ones and a real database. Specs of aggregate roots, entities, value objects, domain services and REST endpoints run only with `npm test`.
 
 ```ts
 test('returns only open orders of the customer', async () => {
@@ -24,7 +24,7 @@ test('returns only open orders of the customer', async () => {
     await orders.save(openOrder(customer))
     await orders.save(closedOrder(customer))
 
-    const result = await wireOrdersQuery().handle.unsafe({ customer })
+    const result = await ordersQuery.handle.unsafe({ customer })
 
     expect(result.items).toHaveLength(1)
 })

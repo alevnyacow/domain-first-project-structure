@@ -1007,12 +1007,19 @@ So the same expectations are checked against the in-memory implementation and th
 
 ```ts
 // <rootFolder>/bounded-contexts/sales/application/queries/orders/orders-query.spec.ts
-import { describe, expect, test } from 'vitest'
+import { beforeEach, describe, expect, test } from 'vitest'
+import type { OrdersQuery } from './orders-query'
 import { wireOrdersQuery } from '../../../wiring/queries/wire-orders-query'
+
+let ordersQuery: OrdersQuery
+
+beforeEach(() => {
+    ordersQuery = wireOrdersQuery()
+})
 
 describe('orders query', () => {
     test('can be wired', () => {
-        expect(wireOrdersQuery()).toBeDefined()
+        expect(ordersQuery).toBeDefined()
     })
 
     test.todo('keeps its contract')
@@ -1067,6 +1074,13 @@ const responses: [output: Output, response: Partial<MockRestAdapterOutput>][] = 
     [{ success: true, result: { status: 'paid' } }, { statusCode: 200, body: { state: 'paid' } }],
     [{ success: false, error: new OrderNotFound() }, { statusCode: 404 }]
 ]
+
+let endpoint: Orders_id_PayPostEndpoint
+
+beforeEach(() => {
+    handle.mockReset()
+    endpoint = wireEndpoint()
+})
 
 test.each(inputs)('inputs %#', …)       // handle is called with input
 test.each(rejections)('rejections %#', …) // the answer matches response, handle is not called

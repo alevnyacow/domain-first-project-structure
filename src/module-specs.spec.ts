@@ -130,12 +130,19 @@ test('a contract with a test implementation gets one spec for both environments'
     expect(result.messages).toEqual([]);
     expect(
         read(ordersSpec)
-    ).toBe(`import { describe, expect, test } from 'vitest'
+    ).toBe(`import { beforeEach, describe, expect, test } from 'vitest'
+import type { OrdersQuery } from './orders-query'
 import { wireOrdersQuery } from '../../../wiring/queries/wire-orders-query'
+
+let ordersQuery: OrdersQuery
+
+beforeEach(() => {
+    ordersQuery = wireOrdersQuery()
+})
 
 describe('orders query', () => {
     test('can be wired', () => {
-        expect(wireOrdersQuery()).toBeDefined()
+        expect(ordersQuery).toBeDefined()
     })
 
     test.todo('keeps its contract')
@@ -220,13 +227,16 @@ test('an aggregate and its repository are tested separately; a filled model is n
     );
     await addTest('aggregate:order', 'repository:order', 'entity:order/line');
     expect(read(`${order}/order.aggregate-root.spec.ts`)).toContain(
-        'expect(Order.of({})).toBeDefined()'
+        'let order: Order\n\nbeforeEach(() => {\n    order = Order.of({})\n})'
     );
     expect(read(`${order}/order-repository.spec.ts`)).toContain(
-        "describe('order repository', () => {\n    test('can be wired', () => {\n        expect(wireOrderRepository()).toBeDefined()"
+        "let orderRepository: OrderRepository\n\nbeforeEach(() => {\n    orderRepository = wireOrderRepository()\n})\n\ndescribe('order repository', () => {\n    test('can be wired', () => {\n        expect(orderRepository).toBeDefined()"
     );
     expect(read(`${order}/entities/line.entity.spec.ts`)).toContain(
         "test('is defined', () => {\n        expect(Line).toBeDefined()"
+    );
+    expect(read(`${order}/entities/line.entity.spec.ts`)).not.toContain(
+        'beforeEach'
     );
     for (const file of [
         'order.aggregate-root',
@@ -234,6 +244,14 @@ test('an aggregate and its repository are tested separately; a filled model is n
         'entities/line.entity'
     ])
         importsResolve(`${order}/${file}.spec.ts`);
+});
+
+test('the variable of a spec is never a reserved word', async () => {
+    await scaffold({ operation: 'entity', name: 'package' });
+    await addTest('entity:package');
+    expect(read(`${sales}/domain/entities/package.entity.spec.ts`)).toContain(
+        'let packageInstance: Package\n'
+    );
 });
 
 test('without wiring only classes can be tested', async () => {
@@ -262,7 +280,9 @@ test('without wiring only classes can be tested', async () => {
         read(
             `${sales}/application/services/checkout/checkout-application-service.spec.ts`
         )
-    ).toContain('expect(new CheckoutApplicationService()).toBeDefined()');
+    ).toContain(
+        'checkoutApplicationService = new CheckoutApplicationService()'
+    );
     // Not every library has describe.runIf
     expect(
         read(
@@ -347,7 +367,10 @@ test('specs, those of 10.x included, move, rename and are deleted with their mod
         'specs/integration/billing/queries/prisma/prisma-invoices-query.spec.ts';
     expect(exists(`${sales}/application`)).toBe(false);
     expect(read(spec)).toContain("describe('invoices query'");
-    expect(read(spec)).toContain('expect(wireInvoicesQuery()).toBeDefined()');
+    expect(read(spec)).toContain(
+        'let invoicesQuery: InvoicesQuery\n\nbeforeEach(() => {\n    invoicesQuery = wireInvoicesQuery()\n})'
+    );
+    expect(read(spec)).toContain('expect(invoicesQuery).toBeDefined()');
     expect(read(oldMoved)).toContain('wirePrismaInvoicesQuery');
     importsResolve(spec);
     importsResolve(oldMoved);

@@ -394,8 +394,9 @@ const creation = ({ className, classFile, module }: SpecTarget) => {
     if (module)
         return {
             title: 'can be wired',
-            imports: `import { ${module.wireName} } from '${relativeImport(specOf(classFile), module.wireFile)}'`,
-            subject: `${module.wireName}()`
+            imports: `import type { ${className} } from './${path.basename(classFile, '.ts')}'
+import { ${module.wireName} } from '${relativeImport(specOf(classFile), module.wireFile)}'`,
+            created: `${module.wireName}()`
         };
     const source = new File(classFile).data;
     const imports = `import { ${className} } from './${path.basename(classFile, '.ts')}'`;
@@ -407,7 +408,7 @@ const creation = ({ className, classFile, module }: SpecTarget) => {
         return {
             title: 'can be instantiated via of',
             imports,
-            subject: `${className}.of({})`
+            created: `${className}.of({})`
         };
     if (
         new RegExp(`class\\s+${className}\\s*\\{`).test(source) &&
@@ -416,9 +417,23 @@ const creation = ({ className, classFile, module }: SpecTarget) => {
         return {
             title: 'can be created',
             imports,
-            subject: `new ${className}()`
+            created: `new ${className}()`
         };
-    return { title: 'is defined', imports, subject: className };
+    return { title: 'is defined', imports };
+};
+
+/** Names a variable of a spec can't have: a `Package` or a `Test` entity. */
+const takenNames = new Set(
+    'await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield beforeEach describe expect test'.split(
+        ' '
+    )
+);
+
+/** `OrdersQuery` → `ordersQuery`. */
+const variableOf = (className: string) => {
+    const name =
+        className.substring(0, 1).toLowerCase() + className.substring(1);
+    return takenNames.has(name) ? `${name}Instance` : name;
 };
 
 /** Vitest skips by a condition itself; the ternary works everywhere. */
@@ -454,7 +469,7 @@ const renderEndpointSpec = (
 import { defineHandler } from '@domain-first/handlers'
 import type { MockRestAdapterInput, MockRestAdapterOutput } from '@domain-first/handlers-rest'
 import { wireClass, wireValue } from '@domain-first/wire'
-import { describe, expect, test, ${mock.name} } from '${testingLibrary}'
+import { beforeEach, describe, expect, test, ${mock.name} } from '${testingLibrary}'
 import { ${typeName} } from '${relativeImport(specFile, typeImportTarget(specFile, handler))}'
 ${dependencies.map(({ importLine }) => importLine).join('\n')}
 import { ${className} } from './${path.basename(classFile, '.ts')}'
@@ -496,23 +511,26 @@ const wireEndpoint = wireClass(${className}, [
 ${dependencies.map(({ wireName }) => `    ${wireName === handlerWire ? 'wireValue(handler)' : wireName}`).join(',\n')}
 ])
 
+let endpoint: ${className}
+
+beforeEach(() => {
+    handle.mockReset()
+    endpoint = wireEndpoint()
+})
+
 describe('${escaped(subject)}', () => {
     test('can be wired', () => {
-        expect(wireEndpoint()).toBeDefined()
+        expect(endpoint).toBeDefined()
     })
 
     test.each(inputs)('inputs %#', async (request, input) => {
-        handle.mockReset()
-
-        await wireEndpoint().handle(request)
+        await endpoint.handle(request)
 
         expect(handle).toHaveBeenCalledWith(input)
     })
 
     test.each(rejections)('rejections %#', async (request, response) => {
-        handle.mockReset()
-
-        expect(await wireEndpoint().handle(request)).toMatchObject(response)
+        expect(await endpoint.handle(request)).toMatchObject(response)
         expect(handle).not.toHaveBeenCalled()
     })
 
@@ -522,7 +540,7 @@ describe('${escaped(subject)}', () => {
             throw output.error
         })
 
-        expect(await wireEndpoint().handle(acceptableRequest)).toMatchObject(response)
+        expect(await endpoint.handle(acceptableRequest)).toMatchObject(response)
     })
 })
 `.trimStart();
@@ -535,18 +553,28 @@ export const renderSpec = (
 ) => {
     if (target.endpoint)
         return renderEndpointSpec(target, target.endpoint, testingLibrary);
-    const { title, imports, subject } = creation(target);
+    const { title, imports, created } = creation(target);
+    const variable = variableOf(target.className);
+    const setup = created
+        ? `let ${variable}: ${target.className}
+
+beforeEach(() => {
+    ${variable} = ${created}
+})
+
+`
+        : '';
     return `
-import { describe, expect, test } from '${testingLibrary}'
+import { ${created ? 'beforeEach, ' : ''}describe, expect, test } from '${testingLibrary}'
 ${imports}
 
-${
+${setup}${
     developmentOnly
         ? `// Skipped in the test environment: ${developmentOnly}\n${describeOutsideTest(testingLibrary)}`
         : 'describe'
 }('${escaped(target.subject)}', () => {
     test('${title}', () => {
-        expect(${subject}).toBeDefined()
+        expect(${created ? variable : target.className}).toBeDefined()
     })
 
     test.todo('${target.todo}')

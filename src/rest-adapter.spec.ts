@@ -459,12 +459,19 @@ test('the spec of an endpoint replaces only the logic of its handler', async () 
     expect(result.messages).toEqual([]);
     const spec = read(paySpec);
     expect(spec).toContain(
-        "import { describe, expect, test, vi } from 'vitest'"
+        "import { beforeEach, describe, expect, test, vi } from 'vitest'"
     );
     expect(spec).toContain(
         "const acceptableRequest: MockRestAdapterInput = { pathParams: { id: '1' } }"
     );
     expect(spec).toContain("type Input = Parameters<PayUseCase['handle']>[0]");
+    expect(spec).toContain(`let endpoint: Orders_id_PayPostEndpoint
+
+beforeEach(() => {
+    handle.mockReset()
+    endpoint = wireEndpoint()
+})`);
+    expect(spec).toContain('expect(endpoint).toBeDefined()');
     expect(spec).toContain('test.each(inputs)');
     expect(spec).toContain('test.each(rejections)');
     expect(spec).toContain('test.each(responses)');
@@ -495,6 +502,7 @@ test('the spec of an endpoint replaces only the logic of its handler', async () 
     );
     expect(moved).toContain("describe('PUT /sales/orders/:id/charge'");
     expect(moved).toContain("from './PUT'");
+    expect(moved).toContain('let endpoint: Orders_id_ChargePutEndpoint\n');
     expect(exists(paySpec)).toBe(false);
 });
 
