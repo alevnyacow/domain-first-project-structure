@@ -1,3 +1,10 @@
+# [11.5.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.4.0...v11.5.0) (2026-12-28)
+
+
+### Features
+
+* df-refactor shows how much of a module its own spec covers ([3871cf0](https://github.com/alevnyacow/domain-first-project-structure/commit/3871cf00d57311ecd46dc2fd4fad765b2239d3a3))
+
 # [11.4.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.3.0...v11.4.0) (2026-12-28)
 
 
