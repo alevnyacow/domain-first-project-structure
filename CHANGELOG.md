@@ -1,3 +1,10 @@
+# [11.2.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.1.0...v11.2.0) (2026-12-28)
+
+
+### Features
+
+* df-refactor creates test fixtures ([c61f799](https://github.com/alevnyacow/domain-first-project-structure/commit/c61f79957a4cc6f4a782ea307447e2c10f0466f4))
+
 # [11.1.0](https://github.com/alevnyacow/domain-first-project-structure/compare/v11.0.1...v11.1.0) (2026-12-28)
 
 
